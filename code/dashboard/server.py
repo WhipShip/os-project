@@ -99,6 +99,40 @@ def parse_raw_can_frame(raw_bytes: bytes) -> Optional[Tuple[int, int, bytes]]:
     return clean_id, clean_dlc, bytes(data8[:clean_dlc])
 
 
+def detect_source() -> Dict[str, str]:
+    """Find which serial port the driver is attached to, from the ldattach process.
+
+    The driver itself only sees bytes on a serial port. ldattach is the process
+    that attached line discipline 29 to that port, so its last argument names
+    the port: /dev/ttyUSB* or /dev/ttyACM* is the ESP32's USB serial chip,
+    /dev/pts/* is a virtual serial port made by socat (feed.py or the test script).
+    """
+    proc = Path("/proc")
+    if not proc.is_dir():
+        return {"kind": "unknown", "label": "Unknown (not Linux)", "port": ""}
+    for pid_dir in proc.iterdir():
+        if not pid_dir.name.isdigit():
+            continue
+        try:
+            args = (pid_dir / "cmdline").read_bytes().split(b"\0")
+        except OSError:
+            continue
+        args = [a.decode("utf-8", "replace") for a in args if a]
+        if not args or Path(args[0]).name != "ldattach" or "29" not in args:
+            continue
+        port = args[-1]
+        try:
+            real = str(Path(port).resolve())
+        except OSError:
+            real = port
+        if real.startswith(("/dev/ttyUSB", "/dev/ttyACM")):
+            return {"kind": "esp32", "label": "ESP32 board over USB", "port": real}
+        if real.startswith("/dev/pts/"):
+            return {"kind": "virtual", "label": "Virtual cable (feed.py)", "port": real}
+        return {"kind": "serial", "label": "Serial port", "port": real}
+    return {"kind": "none", "label": "No source attached to the driver", "port": ""}
+
+
 class TelemetryStore:
     """Latest decoded frames, message rates and vehicle values (guarded by the server lock)."""
 
@@ -110,6 +144,11 @@ class TelemetryStore:
         self.can_state = "SIM" if sim_mode else "ACTIVE"
         self.error_frames_ignored = 0
         self.total_frames = 0
+        self.source: Dict[str, str] = (
+            {"kind": "sim", "label": "Simulated in the dashboard (no driver)", "port": ""}
+            if sim_mode else detect_source()
+        )
+        self._source_checked = time.monotonic()
 
         self.vehicle: Dict[str, Any] = {
             "speed_kph": 0.0,
@@ -252,6 +291,9 @@ class TelemetryStore:
 
     def snapshot(self, now: Optional[float] = None) -> Dict[str, Any]:
         ts = time.monotonic() if now is None else now
+        if not self.sim_mode and time.monotonic() - self._source_checked >= 1.0:
+            self.source = detect_source()  # re-check once a second
+            self._source_checked = time.monotonic()
         systems_out: Dict[str, Any] = {}
         for sys_name in SYSTEMS:
             q = self._system_times[sys_name]
@@ -294,6 +336,7 @@ class TelemetryStore:
             "iface": self.iface,
             "scene": self.scene,
             "can_state": self.can_state,
+            "source": self.source,
             "total_frames": self.total_frames,
             "error_frames_ignored": self.error_frames_ignored,
             "vehicle": self.vehicle,

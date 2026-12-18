@@ -150,6 +150,17 @@
     badgeErr.textContent = `CAN Err Ignored: ${data.error_frames_ignored || 0}`;
     sceneBadge.textContent = `SCENE: ${(data.scene || "--").toUpperCase()}`;
 
+    // Where can0's data comes from: the real ESP32, feed.py's virtual cable, or no driver at all.
+    const src = data.source || { kind: "unknown", label: "unknown", port: "" };
+    const pathText = {
+      esp32: `${src.port} → cartap.ko → can0`,
+      virtual: `${src.port} → cartap.ko → can0`,
+      sim: "cartap.ko not used",
+    }[src.kind] || src.port;
+    el("source-banner").className = `source-banner src-${src.kind}`;
+    el("source-label").textContent = src.label;
+    el("source-path").textContent = pathText || "";
+
     simBanner.classList.toggle("hidden", simMode);
     simControls.querySelectorAll("button, input").forEach((ctrl) => {
       ctrl.disabled = !simMode;

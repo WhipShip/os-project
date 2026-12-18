@@ -101,6 +101,14 @@ class TestDashboardServer(unittest.TestCase):
         status, _ = _post(f"{base}/api/control", {"type": "scene", "scene": "accelerate"})
         self.assertEqual(status, 403)
 
+    def test_source_is_reported(self):
+        base = self._start(sim_mode=True)
+        state = json.loads(_get(f"{base}/api/state")[1])
+        self.assertEqual(state["source"]["kind"], "sim")
+        base = self._start(sim_mode=False)
+        state = json.loads(_get(f"{base}/api/state")[1])
+        self.assertIn(state["source"]["kind"], ("esp32", "virtual", "serial", "none", "unknown"))
+
     def test_parse_raw_can_frame(self):
         frame = struct.pack("=IB3x8s", 0x1C4, 8, bytes.fromhex("07D0120000000000"))
         self.assertEqual(parse_raw_can_frame(frame), (0x1C4, 8, bytes.fromhex("07D0120000000000")))
