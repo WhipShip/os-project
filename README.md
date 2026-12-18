@@ -6,6 +6,10 @@ CarTap reads a car's CAN bus through an ESP32 on an OBD-II shield. Our Linux ker
 
 Watch **[CarTap_overview_explained.mp4](CarTap_overview_explained.mp4)** (about 2 minutes). It follows one message from the car to the dashboard and shows who owns each step.
 
+## Run it with the ESP32
+
+[run-with-esp32.md](run-with-esp32.md) has the steps to load the driver, attach it to the board and open the dashboard.
+
 ## Before and after the driver
 
 [before-after-demo.md](before-after-demo.md) is the step-by-step demo of what the kernel module adds, with real output recorded on the flashed ESP32.
