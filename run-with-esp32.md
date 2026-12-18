@@ -81,6 +81,76 @@ sudo rmmod cartap
 
 Stop the dashboard with Ctrl+C in its terminal.
 
+## Auto-connect: plug in and it starts by itself
+
+Steps 3 and 4 attach the driver by hand, so after an unplug you must repeat them. The project's background-start feature does it automatically: whenever the ESP32's USB chip appears, Linux attaches the driver and brings `can0` up with no command typed.
+
+### Install it (once)
+
+```bash
+cd ~/os-project/code
+sudo pkill ldattach
+sudo rmmod cartap
+sudo bash module/install_autostart.sh
+```
+
+The first two lines remove any manual setup (errors like "not currently loaded" are fine). The installer then:
+
+| Step | What it installs | Why |
+|---|---|---|
+| 1 | Builds `cartap.ko` | Same as step 2 |
+| 2 | Copies it to `/lib/modules/$(uname -r)/extra/` and runs `depmod` | Linux can now load the driver by itself, without `insmod` |
+| 3 | `99-cartap.rules` into `/etc/udev/rules.d/` | **udev** is the Linux service that reacts to new devices. The rule says: when a serial device with USB ID `10c4:ea60` (the ESP32's CP2102 chip) is added, start `cartap@<port>.service` |
+| 3 | `cartap@.service` into `/etc/systemd/system/` | **systemd** runs that service: `ldattach 29` on the port, then `ip link set can0 up`. When the device is removed, the service stops |
+| 3 | `/etc/modules-load.d/cartap.conf` | Loads the driver at every boot |
+| 4 | Reloads udev and systemd, and replays an "add" event for serial ports | A board that is already plugged in starts now, without a replug |
+| 5 | Loads the driver | Ready immediately, no reboot |
+
+### Let VirtualBox pass the board by itself
+
+Without this, every replug goes to Windows and you must pick it again under **Devices → USB**.
+
+**VM Settings → USB → Add filter** (USB icon with the green plus) **→ Silicon Labs CP2102 → OK**.
+
+### Check it
+
+With the board plugged in, right after the installer:
+
+```bash
+ip -details link show can0
+```
+
+`can0` should exist, `UP` and `LISTEN-ONLY`, with no extra command. Then unplug the ESP32, wait 2 seconds, plug it back in and type only:
+
+```bash
+ip -details link show can0
+systemctl list-units 'cartap@*' --no-pager
+```
+
+`can0` is back, and one `cartap@ttyUSBN.service` shows `active running`. The dashboard reconnects by itself (it retries every 0.5 s) and the banner turns green again.
+
+**Notes:**
+- The port number can change after a replug (`ttyUSB0`, then `ttyUSB1`) when the old one was still in use. The rule works for any number. Check with `ls /dev/ttyUSB*`.
+- While auto-connect is installed, skip steps 3 and 4: the driver is already loaded and the service already holds the port.
+- After changing `module/cartap.c`, run the installer again so the installed copy of the driver is updated.
+
+### If can0 does not come back
+
+```bash
+ls /dev/ttyUSB*
+journalctl -u 'cartap@*' -b --no-pager | tail -20
+```
+
+If no `/dev/ttyUSB*` exists, the board went to Windows: add the USB filter above. If it exists, the journal shows which step of the service failed. To start the service for a board that is already plugged in: `sudo udevadm trigger --action=add --subsystem-match=tty`.
+
+### Remove it
+
+```bash
+sudo bash module/install_autostart.sh --uninstall
+```
+
+Removes the rule, the service, the installed driver and the boot-time load, and unloads the driver. Steps 3 and 4 then work by hand again.
+
 ## If something fails
 
 | Message | Fix |
@@ -88,4 +158,5 @@ Stop the dashboard with Ctrl+C in its terminal.
 | `Address already in use` when starting the dashboard | An old dashboard is still running: `pkill -f dashboard/server.py` |
 | `Device "can0" does not exist` | Step 4 did not run or `ldattach` stopped. Check `/dev/ttyUSB0` exists, then repeat step 4 |
 | `rmmod: Module cartap is in use` | `ldattach` is still running: `sudo pkill ldattach` first |
+| `insmod: File exists` or `ldattach` fails with the board plugged in | Auto-connect is installed and already did it: check `ip link show can0` |
 | Banner amber (Virtual cable) | `feed.py` is attached instead of the board. Press Esc in `feed.py`, then repeat step 4 |
