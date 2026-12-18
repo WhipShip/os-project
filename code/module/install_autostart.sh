@@ -41,7 +41,7 @@ echo "cartap" > "${MODLOAD_DEST}"
 
 echo "[4/5] Reloading udev and systemd..."
 udevadm control --reload-rules
-udevadm trigger --subsystem-match=tty
+udevadm trigger --action=add --subsystem-match=tty
 systemctl daemon-reload
 
 echo "[5/5] Loading cartap module..."
