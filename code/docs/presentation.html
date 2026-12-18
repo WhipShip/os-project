@@ -1,0 +1,2241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CarTap — Interactive System Visualizer</title>
+<style>
+:root {
+  --bg: #050810;
+  --bg-2: #0a101d;
+  --panel: #0d1424;
+  --panel-2: #131e33;
+  --border: #20314f;
+  --text: #f1f5f9;
+  --muted: #7c91b2;
+  --cyan: #38bdf8;
+  --teal: #2dd4bf;
+  --green: #34d399;
+  --amber: #fbbf24;
+  --orange: #fb923c;
+  --red: #f87171;
+  --purple: #a78bfa;
+  --mono: ui-monospace, "Cascadia Mono", "Consolas", "DejaVu Sans Mono", monospace;
+  --sans: system-ui, -apple-system, "Segoe UI", Inter, Roboto, sans-serif;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+html, body {
+  width: 100%;
+  height: 100%;
+  background: radial-gradient(circle at 50% -10%, #11203a 0%, var(--bg) 72%);
+  color: var(--text);
+  font-family: var(--sans);
+  overflow: hidden;
+}
+code { font-family: var(--mono); color: #bae6fd; }
+
+.deck {
+  display: grid;
+  grid-template-rows: 48px 1fr 44px;
+  width: 100vw;
+  height: 100vh;
+}
+
+/* Top Bar */
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 24px;
+  border-bottom: 1px solid rgba(32, 49, 79, 0.65);
+  background: rgba(6, 10, 18, 0.82);
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-weight: 800;
+  font-size: 15px;
+}
+.pill {
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 800;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  color: var(--cyan);
+  letter-spacing: 0.4px;
+}
+.pill.green { background: rgba(52, 211, 153, 0.14); border-color: rgba(52, 211, 153, 0.45); color: var(--green); }
+.pill.red { background: rgba(248, 113, 113, 0.15); border-color: rgba(248, 113, 113, 0.5); color: var(--red); }
+.pill.amber { background: rgba(251, 191, 36, 0.15); border-color: rgba(251, 191, 36, 0.5); color: var(--amber); }
+
+.top-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.timer {
+  font-family: var(--mono);
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--muted);
+  padding: 4px 11px;
+  border-radius: 8px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  cursor: pointer;
+}
+.timer.running { color: var(--green); border-color: rgba(52, 211, 153, 0.55); box-shadow: 0 0 12px rgba(52,211,153,0.18); }
+
+button {
+  background: var(--panel-2);
+  color: var(--text);
+  border: 1px solid var(--border);
+  padding: 6px 13px;
+  border-radius: 9px;
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.14s ease;
+  white-space: nowrap;
+}
+button:hover { border-color: var(--cyan); background: #192842; }
+button:active { transform: scale(0.97); }
+button.active, button.primary {
+  background: rgba(56, 189, 248, 0.22);
+  border-color: var(--cyan);
+  color: #fff;
+  box-shadow: 0 0 16px rgba(56, 189, 248, 0.22);
+}
+button.green-btn { background: rgba(52, 211, 153, 0.16); border-color: rgba(52, 211, 153, 0.65); color: #d1fae5; }
+button.green-btn:hover, button.green-btn.active { background: rgba(52, 211, 153, 0.3); border-color: var(--green); box-shadow: 0 0 16px rgba(52,211,153,0.25); }
+button.red-btn { background: rgba(248, 113, 113, 0.16); border-color: rgba(248, 113, 113, 0.65); color: #fee2e2; }
+button.red-btn:hover, button.red-btn.active { background: rgba(248, 113, 113, 0.32); border-color: var(--red); box-shadow: 0 0 16px rgba(248,113,113,0.28); }
+button.amber-btn { background: rgba(251, 191, 36, 0.16); border-color: rgba(251, 191, 36, 0.65); color: #fef3c7; }
+button.amber-btn:hover, button.amber-btn.active { background: rgba(251, 191, 36, 0.3); border-color: var(--amber); }
+
+/* Stage & Slides */
+.stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  padding: 12px 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.slide {
+  display: none;
+  width: 100%;
+  max-width: 1400px;
+  height: 100%;
+  flex-direction: column;
+  gap: 10px;
+  animation: slideIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.slide.active { display: flex; }
+@keyframes slideIn {
+  from { opacity: 0; transform: scale(0.988) translateY(5px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+.slide-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-shrink: 0;
+}
+.title-group { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+.kicker {
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 1.6px;
+  color: var(--cyan);
+}
+h1, h2 {
+  font-size: clamp(22px, 2.5vw, 34px);
+  font-weight: 850;
+  letter-spacing: -0.5px;
+  line-height: 1.1;
+}
+.ctrl-row { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+
+/* Dominant Visual Canvas (82%+ of viewport) */
+.canvas-card {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  background: linear-gradient(180deg, rgba(13, 20, 36, 0.9) 0%, rgba(8, 13, 24, 0.94) 100%);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 14px 20px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  position: relative;
+  overflow: hidden;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+svg.diagram {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+canvas.sim-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* Click-to-Copy Demo Command Bar */
+.cmd-bar {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  background: #070b14;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  padding: 8px 16px;
+  font-family: var(--mono);
+  font-size: 13.5px;
+  color: #a5f3fc;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+.cmd-bar:hover { border-color: var(--cyan); background: #0b1220; }
+.cmd-bar .cmd-txt { user-select: text; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cmd-bar .copy-tag {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1.1px;
+  color: var(--muted);
+  padding: 3px 9px;
+  border-radius: 6px;
+  background: rgba(32, 49, 79, 0.45);
+  flex-shrink: 0;
+}
+.cmd-bar.copied { border-color: var(--green); }
+.cmd-bar.copied .copy-tag { background: rgba(52, 211, 153, 0.2); color: var(--green); }
+
+/* Slide 1 clickable nodes */
+.arch-node { cursor: pointer; transition: filter 0.15s; }
+.arch-node:hover rect { stroke-width: 3.2; filter: drop-shadow(0 0 10px rgba(56, 189, 248, 0.45)); }
+.arch-node.selected rect { stroke-width: 3.8; filter: drop-shadow(0 0 14px rgba(56, 189, 248, 0.75)); }
+
+/* Slide 3 Slider Bar */
+.volt-slider-bar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: rgba(7, 11, 20, 0.85);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 8px 16px;
+}
+input[type="range"].vslider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 200px;
+  height: 8px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #38bdf8 0%, #38bdf8 39%, #34d399 40%, #34d399 100%);
+  outline: none;
+  cursor: pointer;
+}
+input[type="range"].vslider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  border: 3px solid var(--cyan);
+  box-shadow: 0 0 10px rgba(56,189,248,0.8);
+}
+
+/* Slide 4: 34-Char Interactive Byte Strip */
+.byte-stage {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+}
+.byte-row {
+  display: grid;
+  grid-template-columns: repeat(34, minmax(0, 1fr));
+  gap: 4px;
+  width: 100%;
+  max-width: 1320px;
+}
+.bcell {
+  height: 74px;
+  border-radius: 9px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--mono);
+  font-size: clamp(16px, 1.55vw, 24px);
+  font-weight: 900;
+  border: 2px solid var(--border);
+  background: var(--panel-2);
+  cursor: pointer;
+  transition: transform 0.1s, box-shadow 0.12s, border-color 0.12s;
+  position: relative;
+}
+.bcell:hover { transform: translateY(-5px) scale(1.04); z-index: 3; box-shadow: 0 8px 20px rgba(0,0,0,0.6); }
+.bcell .idx { font-size: 10px; font-weight: 600; opacity: 0.6; margin-top: 4px; }
+.b-start { background: rgba(167,139,250,0.2); border-color: var(--purple); color: #f3e8ff; }
+.b-type  { background: rgba(56,189,248,0.22); border-color: var(--cyan); color: #e0f2fe; }
+.b-sep   { background: rgba(124,145,178,0.12); border-color: #2c3e5e; color: var(--muted); }
+.b-id    { background: rgba(52,211,153,0.18); border-color: var(--green); color: #d1fae5; }
+.b-dlc   { background: rgba(251,191,36,0.2); border-color: var(--amber); color: #fef3c7; }
+.b-data  { background: rgba(45,212,191,0.16); border-color: var(--teal); color: #ccfbf1; }
+.b-xor   { background: rgba(248,113,113,0.22); border-color: var(--red); color: #fee2e2; }
+.b-nl    { background: rgba(167,139,250,0.16); border-color: var(--purple); color: #ddd6fe; font-size: 14px; }
+.bcell.mutated { box-shadow: 0 0 16px rgba(251, 191, 36, 0.75); border-color: #fff; }
+.bcell.bad-cell { background: rgba(239, 68, 68, 0.36) !important; border-color: #f87171 !important; animation: shake 0.25s; }
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  33% { transform: translateX(-3px); }
+  66% { transform: translateX(3px); }
+}
+
+.field-spans {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr 8fr 1fr 1fr 1fr 16fr 1fr 2fr 1fr;
+  gap: 4px;
+  width: 100%;
+  max-width: 1320px;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  font-weight: 800;
+  text-align: center;
+}
+.fspan {
+  padding: 5px 2px;
+  border-radius: 6px;
+  background: rgba(19, 30, 51, 0.75);
+  border-top: 2px solid var(--border);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.proto-hud {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  width: 100%;
+  max-width: 1320px;
+  background: #070c16;
+  border: 1.5px solid var(--border);
+  border-radius: 14px;
+  padding: 12px 20px;
+  font-family: var(--mono);
+}
+
+/* Slide 8: Funnel + 11 Bars Layout */
+.s8-grid {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  grid-template-columns: 1.05fr 1.15fr;
+  gap: 20px;
+  align-items: center;
+}
+.bars-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+.bar-row {
+  display: grid;
+  grid-template-columns: 182px 1fr 48px;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--mono);
+  font-size: 13px;
+  padding: 3px 8px;
+  border-radius: 8px;
+  transition: background 0.2s;
+}
+.bar-row.flash { background: rgba(255, 255, 255, 0.09); }
+.bar-track {
+  height: 18px;
+  background: #060a12;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  overflow: hidden;
+}
+.bar-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  transition: width 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.bar-num { text-align: right; font-weight: 900; font-size: 15px; }
+
+/* Slide 10: Read-only wall */
+.s10-grid {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  grid-template-columns: 1.2fr 0.8fr;
+  gap: 22px;
+  align-items: center;
+}
+.s10-card {
+  background: #0b1628;
+  border: 1.5px solid var(--border);
+  border-radius: 16px;
+  padding: 18px 22px;
+  font-size: 15px;
+  line-height: 1.5;
+  color: #cbd5e1;
+}
+.s10-card b { color: #f1f5f9; }
+.s10-card ol { margin: 10px 0 0 18px; display: flex; flex-direction: column; gap: 10px; }
+
+/* Bottom Navigation */
+.bottombar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 24px;
+  border-top: 1px solid rgba(32, 49, 79, 0.65);
+  background: rgba(6, 10, 18, 0.82);
+}
+.dots { display: flex; gap: 8px; align-items: center; }
+.dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: #20314f;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+.dot:hover { background: #3b588c; }
+.dot.active {
+  width: 30px;
+  background: var(--cyan);
+  box-shadow: 0 0 12px var(--cyan);
+}
+
+/* Hidden Speaker Notes Drawer */
+.notes-drawer {
+  position: fixed;
+  left: 50%;
+  bottom: 54px;
+  transform: translateX(-50%);
+  width: min(900px, 92vw);
+  background: rgba(10, 16, 29, 0.97);
+  border: 1.5px solid var(--cyan);
+  border-radius: 14px;
+  padding: 14px 20px;
+  font-size: 14px;
+  line-height: 1.55;
+  color: #dbeafe;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.85);
+  display: none;
+  z-index: 50;
+}
+.notes-drawer.open { display: block; }
+.notes-drawer strong { color: var(--cyan); }
+</style>
+</head>
+<body>
+<div class="deck">
+  <!-- Minimal Top Header -->
+  <header class="topbar">
+    <div class="brand">
+      <span class="pill">CarTap</span>
+      <span id="slideCounter" style="color:var(--muted); font-family:var(--mono); font-size:13px;">01 / 10</span>
+      <span id="slideCrumb" style="color:var(--muted); font-size:13px; font-weight:600;">End-to-End Pipeline</span>
+    </div>
+    <div class="top-controls">
+      <div class="timer" id="timerBtn" title="Click: Start/Pause 10:00 · Double-Click: Reset">10:00</div>
+      <button id="notesBtn" title="Toggle Rehearsal Notes (N)">Notes (N)</button>
+      <button id="fsBtn" title="Toggle Fullscreen (F)">⛶</button>
+    </div>
+  </header>
+
+  <main class="stage">
+
+    <!-- ==================== SLIDE 1: END-TO-END PIPELINE ==================== -->
+    <section class="slide active" data-crumb="End-to-End Pipeline"
+      data-notes="Trace the ESP32 serial stream into line discipline 29, can0, candump and the dashboard. The kernel also keeps a copy of each frame in /proc/cartap/blackbox.">
+      <div class="slide-header">
+        <div class="title-group">
+          <span class="kicker">01 · Architecture</span>
+          <h1>Car CAN Bus → Linux 7.0 <code>can0</code></h1>
+        </div>
+        <div class="ctrl-row">
+          <span class="pill green" id="s1Inspector">Click Any Node → Live Signal Path</span>
+        </div>
+      </div>
+
+      <div class="canvas-card">
+        <svg class="diagram" viewBox="0 0 1220 420" id="s1Svg">
+          <defs>
+            <linearGradient id="kernBoxGrad" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#0d223c"/>
+              <stop offset="100%" stop-color="#071222"/>
+            </linearGradient>
+            <filter id="neonGlow" x="-25%" y="-25%" width="150%" height="150%">
+              <feGaussianBlur stdDeviation="4" result="b"/>
+              <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+            </filter>
+          </defs>
+
+          <!-- Hardware Zone -->
+          <rect x="16" y="24" width="490" height="372" rx="22" fill="rgba(19,30,51,0.35)" stroke="#1e3152" stroke-width="1.5" stroke-dasharray="6 5"/>
+          <text x="261" y="52" text-anchor="middle" fill="#7c91b2" font-size="12" font-weight="800" font-family="monospace" letter-spacing="1.8">VEHICLE &amp; ESP32 HARDWARE</text>
+
+          <!-- Kernel Zone -->
+          <rect x="615" y="24" width="320" height="372" rx="22" fill="url(#kernBoxGrad)" stroke="#38bdf8" stroke-width="2" stroke-dasharray="8 5"/>
+          <text x="775" y="52" text-anchor="middle" fill="#38bdf8" font-size="12.5" font-weight="800" font-family="monospace" letter-spacing="1.8">LINUX 7.0 KERNEL</text>
+
+          <!-- User Space Zone -->
+          <rect x="960" y="24" width="244" height="372" rx="22" fill="rgba(19,30,51,0.35)" stroke="#1e3152" stroke-width="1.5" stroke-dasharray="6 5"/>
+          <text x="1082" y="52" text-anchor="middle" fill="#7c91b2" font-size="12" font-weight="800" font-family="monospace" letter-spacing="1.8">USER SPACE</text>
+
+          <!-- Wires -->
+          <path d="M162 145 L198 145" stroke="#34d399" stroke-width="3.5"/>
+          <path d="M336 145 L370 145" stroke="#34d399" stroke-width="3.5"/>
+          <path d="M492 145 L635 145" stroke="#38bdf8" stroke-width="3.5"/>
+          <path d="M778 145 L808 145" stroke="#38bdf8" stroke-width="3.5"/>
+          <path d="M918 135 C942 135, 942 108, 976 108" fill="none" stroke="#34d399" stroke-width="3.5"/>
+          <path d="M918 155 C942 155, 942 206, 976 206" fill="none" stroke="#34d399" stroke-width="3.5"/>
+
+          <!-- Black box copy inside the kernel -->
+          <path d="M706 194 L706 288" fill="none" stroke="#2dd4bf" stroke-width="3" stroke-dasharray="7 5"/>
+
+          <!-- USB Bridge Badge -->
+          <g class="arch-node" onclick="inspectNode(this, 'USB UART · 921,600 baud · 34-char ASCII lines ($F/$E/$S)')">
+            <rect x="514" y="114" width="94" height="62" rx="12" fill="#0e192d" stroke="#38bdf8" stroke-width="2"/>
+            <text x="561" y="142" text-anchor="middle" fill="#e0f2fe" font-size="13.5" font-weight="800" font-family="monospace">USB UART</text>
+            <text x="561" y="161" text-anchor="middle" fill="#38bdf8" font-size="12" font-weight="700" font-family="monospace">921600</text>
+          </g>
+
+          <!-- Node: Car / Scenes -->
+          <g class="arch-node selected" onclick="inspectNode(this, 'Car / Scenes · 500 kbps ISO 11898 CAN or 5 built-in Toyota scenes')">
+            <rect x="32" y="96" width="130" height="98" rx="16" fill="#111d31" stroke="#34d399" stroke-width="2.5"/>
+            <text x="97" y="138" text-anchor="middle" fill="#f1f5f9" font-size="17" font-weight="850">Car / Scenes</text>
+            <text x="97" y="164" text-anchor="middle" fill="#34d399" font-size="12.5" font-family="monospace">500k CAN Bus</text>
+          </g>
+
+          <!-- Node: OBD Shield -->
+          <g class="arch-node" onclick="inspectNode(this, 'OBD Shield · Transceiver + GPIO32 battery divider + LEDs')">
+            <rect x="198" y="96" width="138" height="98" rx="16" fill="#111d31" stroke="#34d399" stroke-width="2.2"/>
+            <text x="267" y="138" text-anchor="middle" fill="#f1f5f9" font-size="17" font-weight="850">OBD Shield</text>
+            <text x="267" y="164" text-anchor="middle" fill="#a7f3d0" font-size="12" font-family="monospace">CAN_H / CAN_L</text>
+          </g>
+
+          <!-- Node: ESP32 -->
+          <g class="arch-node" onclick="inspectNode(this, 'ESP32 · TWAI controller · Auto Listen-Only on 12V battery')">
+            <rect x="370" y="96" width="122" height="98" rx="16" fill="#111d31" stroke="#38bdf8" stroke-width="2.2"/>
+            <text x="431" y="138" text-anchor="middle" fill="#f1f5f9" font-size="18" font-weight="850">ESP32</text>
+            <text x="431" y="164" text-anchor="middle" fill="#38bdf8" font-size="12" font-family="monospace">TWAI</text>
+          </g>
+
+          <!-- Node: cartap.ko -->
+          <g class="arch-node" onclick="inspectNode(this, 'cartap.ko · Line Discipline 29 · XOR parser + 1s Watchdog + Blackbox')">
+            <rect x="635" y="96" width="143" height="98" rx="16" fill="#132540" stroke="#38bdf8" stroke-width="2.5"/>
+            <text x="706" y="137" text-anchor="middle" fill="#f1f5f9" font-size="18" font-weight="900" font-family="monospace">cartap.ko</text>
+            <text x="706" y="163" text-anchor="middle" fill="#38bdf8" font-size="12" font-family="monospace">Ldisc 29</text>
+          </g>
+
+          <!-- Node: can0 -->
+          <g class="arch-node" onclick="inspectNode(this, 'can0 · Standard SocketCAN net_device · Strict LISTEN-ONLY')">
+            <rect x="808" y="96" width="110" height="98" rx="16" fill="#0c2d24" stroke="#34d399" stroke-width="2.8"/>
+            <text x="863" y="140" text-anchor="middle" fill="#34d399" font-size="24" font-weight="900" font-family="monospace">can0</text>
+            <text x="863" y="165" text-anchor="middle" fill="#a7f3d0" font-size="11.5" font-family="monospace">READ-ONLY</text>
+          </g>
+
+          <!-- Node: candump -->
+          <g class="arch-node" onclick="inspectNode(this, 'candump / cansniffer · Stock Linux can-utils work out of the box')">
+            <rect x="976" y="72" width="212" height="72" rx="14" fill="#111d31" stroke="#34d399" stroke-width="2"/>
+            <text x="1082" y="104" text-anchor="middle" fill="#f1f5f9" font-size="17" font-weight="850" font-family="monospace">candump can0</text>
+            <text x="1082" y="126" text-anchor="middle" fill="#7c91b2" font-size="12" font-family="monospace">Stock can-utils</text>
+          </g>
+
+          <!-- Node: Dashboard -->
+          <g class="arch-node" onclick="inspectNode(this, 'Dashboard · Decodes Toyota DBC in user space')">
+            <rect x="976" y="168" width="212" height="78" rx="14" fill="#111d31" stroke="#38bdf8" stroke-width="2.2"/>
+            <text x="1082" y="202" text-anchor="middle" fill="#f1f5f9" font-size="17" font-weight="850">Dashboard</text>
+            <text x="1082" y="225" text-anchor="middle" fill="#38bdf8" font-size="12" font-family="monospace">Toyota DBC · Web UI</text>
+          </g>
+
+          <!-- Node: /proc/cartap/blackbox -->
+          <g class="arch-node" onclick="inspectNode(this, '/proc/cartap/blackbox · Last 256 frames in kernel memory · Survives unplug until rmmod')">
+            <rect x="634" y="288" width="284" height="74" rx="15" fill="#0e2430" stroke="#2dd4bf" stroke-width="2.4"/>
+            <text x="776" y="321" text-anchor="middle" fill="#2dd4bf" font-size="15.5" font-weight="850" font-family="monospace">/proc/cartap/blackbox</text>
+            <text x="776" y="344" text-anchor="middle" fill="#99f6e4" font-size="12" font-family="monospace">last 256 frames</text>
+          </g>
+
+          <!-- Dynamic Live Packet Layer -->
+          <g id="s1Packets"></g>
+        </svg>
+      </div>
+
+      <div class="cmd-bar" onclick="copyCmd(this)">
+        <span class="cmd-txt">ip -details link show can0 &amp;&amp; candump can0</span>
+        <span class="copy-tag">Click to Copy</span>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 2: WHY A KERNEL DRIVER? ==================== -->
+    <section class="slide" data-crumb="Why Kernel Space?"
+      data-notes="Rehearsal Cue (1:00-2:00): Toggle between /dev/ttyUSB0 and can0! If two user programs open a raw serial port at once, the TTY queue hands half the characters to App 1 and half to App 2 — corrupting every frame. With cartap.ko in the kernel, each line is validated once and cloned as an sk_buff to every SocketCAN listener simultaneously. (Remember: never claim speedup!)">
+      <div class="slide-header">
+        <div class="title-group">
+          <span class="kicker">02 · Why Kernel Space?</span>
+          <h2><code>/dev/ttyUSB0</code> Splits Bytes vs. <code>can0</code> Clones Frames</h2>
+        </div>
+        <div class="ctrl-row">
+          <button id="btnModeTty" class="red-btn" onclick="setSlide2Mode('tty')">Raw /dev/ttyUSB0 (Broken)</button>
+          <button id="btnModeCan" class="green-btn active" onclick="setSlide2Mode('can')">cartap.ko → can0 (Cloned)</button>
+        </div>
+      </div>
+
+      <div class="canvas-card" style="padding:10px;">
+        <canvas id="s2Canvas" class="sim-canvas" width="1280" height="460"></canvas>
+      </div>
+
+      <div class="cmd-bar" onclick="copyCmd(this)">
+        <span class="cmd-txt">candump can0 &amp; python3 -m dashboard.server --iface can0</span>
+        <span class="copy-tag">Click to Copy</span>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 3: HARDWARE & ELECTRICAL SAFETY ==================== -->
+    <section class="slide" data-crumb="Hardware & Safety"
+      data-notes="Rehearsal Cue (2:00-3:00): Drag the OBD voltage slider from 0V up past 5.6V to 12.6V! GPIO32 reads Pin 16 battery voltage through a divider. On the lab desk (0V -> <1200 mV), TWAI runs DEMO SELF-TEST so pressing BOOT cycles 5 Toyota scenes. The instant 12V is detected (>=1200 mV), ESP32 permanently latches TWAI into hardware LISTEN-ONLY mode (cannot even send ACK bits!). In a car: remove 120-ohm jumper & tape USB 5V pin.">
+      <div class="slide-header">
+        <div class="title-group">
+          <span class="kicker">03 · Hardware Safety</span>
+          <h2>30-Pin ESP32 + OBD Shield · <code>GPIO32</code> Auto-Lock</h2>
+        </div>
+        <div class="ctrl-row">
+          <div class="volt-slider-bar">
+            <span style="font-family:var(--mono); font-size:12.5px; color:var(--muted);">OBD Pin 16:</span>
+            <input type="range" id="vSlider" class="vslider" min="0" max="14.4" step="0.1" value="0" oninput="onVoltSlide(this.value)">
+            <span id="vReadout" style="font-family:var(--mono); font-size:15px; font-weight:900; color:var(--cyan); min-width:56px;">0.0 V</span>
+          </div>
+          <button onclick="setVoltPreset(0)">0V Desk</button>
+          <button class="green-btn" onclick="setVoltPreset(12.6)">12.6V Car</button>
+          <button id="btnResetLatch" onclick="resetCarLatch()" title="Power-cycle ESP32 to clear permanent Car latch">Reboot</button>
+        </div>
+      </div>
+
+      <div class="canvas-card">
+        <svg class="diagram" viewBox="0 0 1220 420" id="s3Svg">
+          <!-- Outer OBD-II Shield PCB -->
+          <rect x="190" y="26" width="840" height="368" rx="26" fill="#0b1f1a" stroke="#1f5142" stroke-width="3"/>
+          <text x="995" y="56" text-anchor="end" fill="#34d399" font-size="12.5" font-weight="800" font-family="monospace" letter-spacing="1.5">OBD-II CAN SHIELD PCB (MODE = POS 1)</text>
+
+          <!-- Left OBD-II J1962 Connector -->
+          <polygon points="36,105 190,80 190,340 36,315" fill="#131e33" stroke="#38bdf8" stroke-width="2.5" id="s3ObdPlug"/>
+          <text x="114" y="168" text-anchor="middle" fill="#f1f5f9" font-size="18" font-weight="900">OBD-II</text>
+          <text id="s3Pin16Txt" x="114" y="198" text-anchor="middle" fill="#38bdf8" font-size="18" font-weight="900" font-family="monospace">0.0 V</text>
+          <text x="114" y="226" text-anchor="middle" fill="#7c91b2" font-size="12" font-family="monospace">Pin 6/14 CAN</text>
+          <text x="114" y="246" text-anchor="middle" fill="#7c91b2" font-size="12" font-family="monospace">Pin 16 VBAT</text>
+
+          <!-- 120 Ohm Termination Badge -->
+          <g id="s3TermBadge">
+            <rect id="s3TermRect" x="225" y="68" width="185" height="62" rx="13" fill="#291d09" stroke="#fbbf24" stroke-width="2.2"/>
+            <text x="317" y="95" text-anchor="middle" fill="#fde68a" font-size="14" font-weight="900" font-family="monospace">120 Ω Resistor</text>
+            <text id="s3TermState" x="317" y="116" text-anchor="middle" fill="#fbbf24" font-size="12.5" font-weight="800" font-family="monospace">DESK: ON</text>
+          </g>
+
+          <!-- CAN Transceiver -->
+          <rect x="225" y="155" width="185" height="84" rx="14" fill="#101a2c" stroke="#34d399" stroke-width="2"/>
+          <text x="317" y="190" text-anchor="middle" fill="#f1f5f9" font-size="15" font-weight="800">CAN Transceiver</text>
+          <text x="317" y="216" text-anchor="middle" fill="#34d399" font-size="12.5" font-family="monospace">GPIO4 TX · GPIO5 RX</text>
+
+          <!-- Voltage Divider -> GPIO32 -->
+          <rect x="225" y="264" width="185" height="102" rx="14" fill="#101a2c" stroke="#38bdf8" stroke-width="2" id="s3DivBox"/>
+          <text x="317" y="292" text-anchor="middle" fill="#93c5fd" font-size="13.5" font-weight="800" font-family="monospace">GPIO32 Divider</text>
+          <text id="s3MvTxt" x="317" y="322" text-anchor="middle" fill="#38bdf8" font-size="22" font-weight="900" font-family="monospace">45 mV</text>
+          <!-- Mini threshold meter -->
+          <rect x="245" y="338" width="145" height="10" rx="5" fill="#060a12" stroke="#22314d"/>
+          <rect id="s3AdcFill" x="245" y="338" width="4" height="10" rx="5" fill="#38bdf8"/>
+          <line x1="302" y1="334" x2="302" y2="352" stroke="#fbbf24" stroke-width="2"/>
+          <text x="302" y="362" text-anchor="middle" fill="#fbbf24" font-size="9.5" font-family="monospace">1200mV</text>
+
+          <!-- Stacked 30-Pin ESP32 DevKit Board -->
+          <rect x="448" y="68" width="415" height="300" rx="20" fill="#0d1526" stroke="#38bdf8" stroke-width="2.5" id="s3EspBoard"/>
+          <!-- 30-pin Gold Header Dots Top & Bottom -->
+          <g fill="#fbbf24" opacity="0.85">
+            <circle cx="475" cy="82" r="3.5"/><circle cx="500" cy="82" r="3.5"/><circle cx="525" cy="82" r="3.5"/><circle cx="550" cy="82" r="3.5"/><circle cx="575" cy="82" r="3.5"/><circle cx="600" cy="82" r="3.5"/><circle cx="625" cy="82" r="3.5"/><circle cx="650" cy="82" r="3.5"/><circle cx="675" cy="82" r="3.5"/><circle cx="700" cy="82" r="3.5"/><circle cx="725" cy="82" r="3.5"/><circle cx="750" cy="82" r="3.5"/><circle cx="775" cy="82" r="3.5"/><circle cx="800" cy="82" r="3.5"/><circle cx="825" cy="82" r="3.5"/>
+            <circle cx="475" cy="354" r="3.5"/><circle cx="500" cy="354" r="3.5"/><circle cx="525" cy="354" r="3.5"/><circle cx="550" cy="354" r="3.5"/><circle cx="575" cy="354" r="3.5"/><circle cx="600" cy="354" r="3.5"/><circle cx="625" cy="354" r="3.5"/><circle cx="650" cy="354" r="3.5"/><circle cx="675" cy="354" r="3.5"/><circle cx="700" cy="354" r="3.5"/><circle cx="725" cy="354" r="3.5"/><circle cx="750" cy="354" r="3.5"/><circle cx="775" cy="354" r="3.5"/><circle cx="800" cy="354" r="3.5"/><circle cx="825" cy="354" r="3.5"/>
+          </g>
+          <text x="655" y="110" text-anchor="middle" fill="#7c91b2" font-size="12" font-weight="800" font-family="monospace" letter-spacing="1.5">30-PIN ESP32 · TWAI CONTROLLER</text>
+
+          <!-- TWAI Silicon Core -->
+          <rect id="s3TwaiCore" x="482" y="126" width="346" height="132" rx="16" fill="#132540" stroke="#38bdf8" stroke-width="2.8"/>
+          <text id="s3TwaiTitle" x="655" y="176" text-anchor="middle" fill="#38bdf8" font-size="27" font-weight="900" font-family="monospace">DEMO SELF-TEST</text>
+          <text id="s3TwaiSub" x="655" y="208" text-anchor="middle" fill="#e2e8f0" font-size="14.5" font-weight="700" font-family="monospace">Scene 1/5: IDLE (780 RPM)</text>
+          <text id="s3AckBadge" x="655" y="238" text-anchor="middle" fill="#7c91b2" font-size="12" font-family="monospace">Internal Loopback Active</text>
+
+          <!-- Clickable BOOT Button (GPIO0) -->
+          <g style="cursor:pointer" onclick="pressBootScene()">
+            <rect x="482" y="278" width="155" height="54" rx="12" fill="#17253d" stroke="#38bdf8" stroke-width="2"/>
+            <circle cx="510" cy="305" r="10" fill="#38bdf8"/>
+            <text x="572" y="302" text-anchor="middle" fill="#f1f5f9" font-size="13.5" font-weight="800">BOOT (GPIO0)</text>
+            <text x="572" y="320" text-anchor="middle" fill="#38bdf8" font-size="11" font-family="monospace">Click: Next Scene</text>
+          </g>
+
+          <!-- Shield LEDs GPIO26 & GPIO27 -->
+          <rect x="655" y="278" width="173" height="54" rx="12" fill="#09101d" stroke="#22314d" stroke-width="1.5"/>
+          <circle id="led26" cx="684" cy="305" r="9" fill="#1e293b" stroke="#34d399" stroke-width="2"/>
+          <text x="722" y="301" text-anchor="middle" fill="#cbd5e1" font-size="11.5" font-weight="700" font-family="monospace">IO26</text>
+          <text x="722" y="317" text-anchor="middle" fill="#7c91b2" font-size="10" font-family="monospace">CAR</text>
+
+          <circle id="led27" cx="766" cy="305" r="9" fill="#38bdf8" stroke="#bae6fd" stroke-width="2"/>
+          <text x="802" y="301" text-anchor="middle" fill="#cbd5e1" font-size="11.5" font-weight="700" font-family="monospace">IO27</text>
+          <text x="802" y="317" text-anchor="middle" fill="#7c91b2" font-size="10" font-family="monospace">ACT</text>
+
+          <!-- Right USB Port + Tape 5V Pin Badge -->
+          <rect x="863" y="168" width="70" height="84" rx="10" fill="#1e293b" stroke="#94a3b8" stroke-width="2.5"/>
+          <text x="898" y="206" text-anchor="middle" fill="#f1f5f9" font-size="13" font-weight="900" font-family="monospace">USB</text>
+          <text x="898" y="224" text-anchor="middle" fill="#38bdf8" font-size="11" font-family="monospace">CP2102</text>
+
+          <g id="s3TapeBadge">
+            <rect id="s3TapeRect" x="880" y="276" width="134" height="62" rx="12" fill="#1b1811" stroke="#64748b" stroke-width="2"/>
+            <text x="947" y="302" text-anchor="middle" fill="#fde68a" font-size="13" font-weight="900" font-family="monospace">Tape 5V Pin</text>
+            <text id="s3TapeSub" x="947" y="322" text-anchor="middle" fill="#94a3b8" font-size="11" font-family="monospace">Required in Car</text>
+          </g>
+
+          <!-- Traces -->
+          <path d="M190 196 L225 196" stroke="#34d399" stroke-width="3"/>
+          <path d="M190 250 L210 250 L210 310 L225 310" fill="none" stroke="#38bdf8" stroke-width="3"/>
+          <path d="M410 196 L482 196" stroke="#34d399" stroke-width="3"/>
+          <path d="M410 310 L448 310" stroke="#38bdf8" stroke-width="3"/>
+          <path d="M933 210 L1185 210" stroke="#38bdf8" stroke-width="4" stroke-dasharray="8 5"/>
+          <text x="1115" y="194" text-anchor="middle" fill="#38bdf8" font-size="13" font-weight="800" font-family="monospace">→ Laptop 921600</text>
+        </svg>
+      </div>
+
+      <div class="cmd-bar" onclick="copyCmd(this)">
+        <span class="cmd-txt">pio run -d firmware -t upload &amp;&amp; pio device monitor -b 921600</span>
+        <span class="copy-tag">Click to Copy</span>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 4: 34-CHAR WIRE PROTOCOL ==================== -->
+    <section class="slide" data-crumb="34-Char Protocol"
+      data-notes="Choose a data or status line. Turn off Auto-XOR and change a valid payload digit. The checksum fails because the receiver computes a different value.">
+      <div class="slide-header">
+        <div class="title-group">
+          <span class="kicker">04 · Wire Protocol</span>
+          <h2>34-Byte Fixed Frame · Click Any Cell to Mutate</h2>
+        </div>
+        <div class="ctrl-row">
+          <button id="wp0" class="primary active" onclick="loadWirePreset(0)">$F Std</button>
+          <button id="wp1" onclick="loadWirePreset(1)">$E 29-Bit</button>
+          <button id="wp2" onclick="loadWirePreset(2)">$S Status</button>
+          <button id="btnXorMode" class="amber-btn" onclick="toggleXorMode()">Click Mode: Corrupt Byte</button>
+        </div>
+      </div>
+
+      <div class="canvas-card">
+        <div class="byte-stage">
+          <div class="byte-row" id="byteRow"></div>
+
+          <div class="field-spans">
+            <div class="fspan" style="border-color:var(--purple); color:#e9d5ff;">$</div>
+            <div class="fspan" style="border-color:var(--cyan); color:#bae6fd;">T</div>
+            <div class="fspan">,</div>
+            <div class="fspan" style="border-color:var(--green); color:#a7f3d0;">8-HEX ID / ROW [3..10]</div>
+            <div class="fspan">,</div>
+            <div class="fspan" style="border-color:var(--amber); color:#fde68a;">L</div>
+            <div class="fspan">,</div>
+            <div class="fspan" style="border-color:var(--teal); color:#99f6e4;">16-HEX PAYLOAD BYTES [14..29]</div>
+            <div class="fspan">,</div>
+            <div class="fspan" style="border-color:var(--red); color:#fecaca;">XOR</div>
+            <div class="fspan" style="border-color:var(--purple); color:#ddd6fe;">\n</div>
+          </div>
+
+          <div class="proto-hud" id="protoHud">
+            <div>
+              <span style="color:var(--muted); font-size:12px;">PARSER VERDICT:</span>
+              <span id="protoVerdict" style="font-size:18px; font-weight:900; color:var(--green); margin-left:8px;">CARTAP_OK_FRAME ✓</span>
+            </div>
+            <div id="protoDesc" style="color:#bae6fd; font-size:14px; font-weight:700;">ID 0x1C4 (452) · DLC 8</div>
+            <div>
+              <span style="color:var(--muted); font-size:12px;">XOR[1..29]:</span>
+              <span id="protoXorCalc" style="font-size:17px; font-weight:900; color:var(--cyan); margin-left:6px;">0x54 == 0x54</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="cmd-bar" onclick="copyCmd(this)">
+        <span class="cmd-txt" id="rawWireCmd">./module/test_proto   # $F,000001C4,8,07D0120000000000,54\n</span>
+        <span class="copy-tag">Click to Copy</span>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 5: FEATURE 1 AUTO-START ==================== -->
+    <section class="slide" data-crumb="F1 · Zero-Touch Auto-Start"
+      data-notes="Rehearsal Cue (4:00-5:00): Kernel Feature 1 of 5. Click Unplug and Plug! Matching CP2102 USB ID 10c4:ea60, udev starts systemd cartap@ttyUSB0.service, running ldattach -s 921600 29. Requesting line discipline 29 makes the kernel autoload cartap.ko via MODULE_ALIAS_LDISC(N_DEVELOPMENT) and bring can0 UP. ldattach sleeps at 0.0% CPU!">
+      <div class="slide-header">
+        <div class="title-group">
+          <span class="kicker">05 · Feature 1 / 5</span>
+          <h2>Plug USB → <code>udev</code> + <code>systemd</code> + <code>ldattach</code> → <code>can0 UP</code></h2>
+        </div>
+        <div class="ctrl-row">
+          <button id="btnPlugIn" class="green-btn active" onclick="runPlugSeq(true)">⚡ Plug USB</button>
+          <button id="btnPlugOut" class="red-btn" onclick="runPlugSeq(false)">✕ Unplug USB</button>
+        </div>
+      </div>
+
+      <div class="canvas-card">
+        <svg class="diagram" viewBox="0 0 1220 360" id="s5Svg">
+          <!-- Animated USB Plug on Left -->
+          <g id="usbPlugGroup" transform="translate(0,0)" style="transition: transform 0.35s cubic-bezier(0.16,1,0.3,1);">
+            <rect x="18" y="120" width="122" height="92" rx="14" fill="#15233b" stroke="#38bdf8" stroke-width="2.5"/>
+            <rect x="140" y="144" width="24" height="44" rx="4" fill="#94a3b8"/>
+            <text x="79" y="160" text-anchor="middle" fill="#f1f5f9" font-size="16" font-weight="900">ESP32 USB</text>
+            <text x="79" y="184" text-anchor="middle" fill="#38bdf8" font-size="12.5" font-family="monospace">10c4:ea60</text>
+          </g>
+
+          <!-- Chain Connectors -->
+          <path id="s5w0" d="M164 166 L205 166" stroke="#34d399" stroke-width="3.5"/>
+          <path id="s5w1" d="M375 166 L412 166" stroke="#34d399" stroke-width="3.5"/>
+          <path id="s5w2" d="M582 166 L619 166" stroke="#34d399" stroke-width="3.5"/>
+          <path id="s5w3" d="M804 166 L841 166" stroke="#34d399" stroke-width="3.5"/>
+          <path id="s5w4" d="M1016 166 L1053 166" stroke="#34d399" stroke-width="3.5"/>
+
+          <!-- Stage 1: udev -->
+          <g id="s5n1">
+            <rect x="205" y="102" width="170" height="128" rx="18" fill="#111d31" stroke="#34d399" stroke-width="2.5"/>
+            <text x="290" y="152" text-anchor="middle" fill="#f1f5f9" font-size="22" font-weight="900" font-family="monospace">udev</text>
+            <text x="290" y="180" text-anchor="middle" fill="#38bdf8" font-size="12.5" font-family="monospace">99-cartap.rules</text>
+            <text x="290" y="204" text-anchor="middle" fill="#34d399" font-size="11.5" font-family="monospace">MATCH ttyUSB*</text>
+          </g>
+
+          <!-- Stage 2: systemd -->
+          <g id="s5n2">
+            <rect x="412" y="102" width="170" height="128" rx="18" fill="#111d31" stroke="#34d399" stroke-width="2.5"/>
+            <text x="497" y="152" text-anchor="middle" fill="#f1f5f9" font-size="21" font-weight="900" font-family="monospace">systemd</text>
+            <text x="497" y="180" text-anchor="middle" fill="#38bdf8" font-size="12.5" font-family="monospace">cartap@.service</text>
+            <text x="497" y="204" text-anchor="middle" fill="#34d399" font-size="11.5" font-family="monospace">Auto-Spawn</text>
+          </g>
+
+          <!-- Stage 3: ldattach -->
+          <g id="s5n3">
+            <rect x="619" y="102" width="185" height="128" rx="18" fill="#111d31" stroke="#34d399" stroke-width="2.5"/>
+            <text x="711" y="150" text-anchor="middle" fill="#f1f5f9" font-size="21" font-weight="900" font-family="monospace">ldattach</text>
+            <text x="711" y="178" text-anchor="middle" fill="#fbbf24" font-size="13.5" font-weight="800" font-family="monospace">0.0% CPU (Zzz)</text>
+            <text x="711" y="203" text-anchor="middle" fill="#7c91b2" font-size="11.5" font-family="monospace">TIOCSETD 29</text>
+          </g>
+
+          <!-- Stage 4: cartap.ko -->
+          <g id="s5n4">
+            <rect x="841" y="102" width="175" height="128" rx="18" fill="#132540" stroke="#38bdf8" stroke-width="2.5"/>
+            <text x="928" y="150" text-anchor="middle" fill="#38bdf8" font-size="21" font-weight="900" font-family="monospace">cartap.ko</text>
+            <text x="928" y="178" text-anchor="middle" fill="#bae6fd" font-size="12" font-family="monospace">ALIAS_LDISC(29)</text>
+            <text x="928" y="203" text-anchor="middle" fill="#34d399" font-size="11.5" font-family="monospace">Kernel Autoload</text>
+          </g>
+
+          <!-- Stage 5: can0 UP -->
+          <g id="s5n5">
+            <rect id="s5CanRect" x="1053" y="102" width="150" height="128" rx="18" fill="#0c2d24" stroke="#34d399" stroke-width="3"/>
+            <text id="s5CanTxt" x="1128" y="158" text-anchor="middle" fill="#34d399" font-size="26" font-weight="900" font-family="monospace">can0 UP</text>
+            <text id="s5CanSub" x="1128" y="188" text-anchor="middle" fill="#a7f3d0" font-size="12.5" font-family="monospace">500k LISTENONLY</text>
+          </g>
+
+          <!-- Direct Kernel Fast-Path Stream Underneath ldattach -->
+          <path id="s5FastTrack" d="M140 212 C140 298, 928 298, 928 230" fill="none" stroke="#38bdf8" stroke-width="2.5" stroke-dasharray="6 5"/>
+          <text id="s5FastLbl" x="534" y="322" text-anchor="middle" fill="#38bdf8" font-size="13" font-weight="800" font-family="monospace">Direct Kernel TTY → SocketCAN Data Path (Bypasses Sleeping User Helper)</text>
+          <g id="s5FastDots"></g>
+        </svg>
+      </div>
+
+      <div class="cmd-bar" onclick="copyCmd(this)">
+        <span class="cmd-txt">systemctl status cartap@ttyUSB0 &amp;&amp; ps -o pid,stat,%cpu,cmd -C ldattach</span>
+        <span class="copy-tag">Click to Copy</span>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 6: FEATURE 2 SILENCE WATCHDOG ==================== -->
+    <section class="slide" data-crumb="F2 · 1s Silence Watchdog"
+      data-notes="Rehearsal Cue (5:00-6:00): Kernel Feature 2 of 5. Press and HOLD 'Hold ESP32 EN' (or click Latch)! Every valid $F/$E/$S frame calls mod_timer() to reset our 1000 ms Linux 7.0 timer (timer_container_of). If the MCU freezes or EN is held, at 0 ms cartap_watchdog_cb calls netif_carrier_off(can0) and injects a CAN controller error sk_buff. Release EN -> instant auto-recovery!">
+      <div class="slide-header">
+        <div class="title-group">
+          <span class="kicker">06 · Feature 2 / 5</span>
+          <h2>1000 ms Silence Watchdog → <code>NO-CARRIER</code></h2>
+        </div>
+        <div class="ctrl-row">
+          <button id="btnHoldEn" class="red-btn"
+            onpointerdown="startHoldEn(event)" onpointerup="stopHoldEn()" onpointerleave="stopHoldEn()">
+            Hold ESP32 EN (Press &amp; Hold)
+          </button>
+          <button id="btnLatchEn" onclick="toggleLatchEn()">Latch EN: OFF</button>
+        </div>
+      </div>
+
+      <div class="canvas-card">
+        <svg class="diagram" viewBox="0 0 1160 360" id="s6Svg">
+          <!-- Left: ESP32 Heartbeat Source -->
+          <rect id="wdSrcBox" x="35" y="110" width="235" height="140" rx="20" fill="#111d31" stroke="#34d399" stroke-width="2.5"/>
+          <text x="152" y="164" text-anchor="middle" fill="#f1f5f9" font-size="20" font-weight="850">ESP32 Stream</text>
+          <text id="wdSrcStatus" x="152" y="196" text-anchor="middle" fill="#34d399" font-size="14.5" font-weight="800" font-family="monospace">50 Hz Valid Lines</text>
+          <text x="152" y="222" text-anchor="middle" fill="#7c91b2" font-size="12" font-family="monospace">mod_timer(+1000ms)</text>
+
+          <path d="M270 180 L428 180" stroke="#22314d" stroke-width="4"/>
+          <g id="wdPulses"></g>
+
+          <!-- Center: 60fps Circular Countdown Gauge -->
+          <circle id="wdShock" cx="565" cy="180" r="122" fill="none" stroke="#f87171" stroke-width="3" opacity="0"/>
+          <circle cx="565" cy="180" r="122" fill="#080e1a" stroke="#1b2a44" stroke-width="16"/>
+          <circle id="wdRing" cx="565" cy="180" r="122" fill="none" stroke="#34d399" stroke-width="16"
+                  stroke-linecap="round" stroke-dasharray="766.5" stroke-dashoffset="0"
+                  transform="rotate(-90 565 180)"/>
+          <text id="wdMsReadout" x="565" y="176" text-anchor="middle" fill="#f1f5f9" font-size="44" font-weight="900" font-family="monospace">1000ms</text>
+          <text id="wdSubLbl" x="565" y="212" text-anchor="middle" fill="#38bdf8" font-size="13.5" font-weight="700" font-family="monospace">wd_timer ARMED</text>
+
+          <path id="wdRightWire" d="M703 180 L850 180" stroke="#34d399" stroke-width="4"/>
+          <g id="wdErrPulses"></g>
+
+          <!-- Right: can0 Carrier + candump -e -->
+          <rect id="wdCanBox" x="850" y="75" width="275" height="115" rx="18" fill="#0c2d24" stroke="#34d399" stroke-width="3"/>
+          <text id="wdCanTitle" x="987" y="128" text-anchor="middle" fill="#34d399" font-size="27" font-weight="900" font-family="monospace">CARRIER ON</text>
+          <text id="wdCanFlags" x="987" y="160" text-anchor="middle" fill="#a7f3d0" font-size="13.5" font-family="monospace">&lt;UP,LOWER_UP&gt;</text>
+
+          <rect id="wdErrBox" x="850" y="212" width="275" height="84" rx="16" fill="#10192b" stroke="#22314d" stroke-width="2"/>
+          <text x="987" y="246" text-anchor="middle" fill="#cbd5e1" font-size="14" font-weight="800" font-family="monospace">candump -e can0</text>
+          <text id="wdErrTxt" x="987" y="274" text-anchor="middle" fill="#7c91b2" font-size="12.5" font-family="monospace">Waiting for fault...</text>
+        </svg>
+      </div>
+
+      <div class="cmd-bar" onclick="copyCmd(this)">
+        <span class="cmd-txt">ip link show can0 &amp;&amp; candump -e can0</span>
+        <span class="copy-tag">Click to Copy</span>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 7: FEATURE 3 CAN ERROR STATES ==================== -->
+    <section class="slide" data-crumb="F3 · CAN Error States"
+      data-notes="Rehearsal Cue (6:00-7:00): Kernel Feature 3 of 5. Click through ERROR-ACTIVE -> ERROR-WARNING -> ERROR-PASSIVE -> BUS-OFF and click +Drops! Only a kernel CAN driver can transition a net_device's official CAN state via can_change_state() and emit standard SocketCAN error frames (including CAN_ERR_CRTL_RX_OVERFLOW when ESP32 reports dropped frames in $S).">
+      <div class="slide-header">
+        <div class="title-group">
+          <span class="kicker">07 · Feature 3 / 5</span>
+          <h2><code>$S</code> Heartbeat → SocketCAN State Machine</h2>
+        </div>
+        <div class="ctrl-row">
+          <button class="amber-btn" onclick="fireRxOverflow()">⚡ +Drops (RX_OVERFLOW)</button>
+          <span class="pill" id="s7DropPill">esp32_drops: 0</span>
+        </div>
+      </div>
+
+      <div class="canvas-card">
+        <svg class="diagram" viewBox="0 0 1200 370" id="s7Svg">
+          <!-- Curved Transition Arcs -->
+          <path d="M270 118 Q302 82 334 118" fill="none" stroke="#2a3f63" stroke-width="2.5"/>
+          <path d="M554 118 Q586 82 618 118" fill="none" stroke="#2a3f63" stroke-width="2.5"/>
+          <path d="M848 118 Q880 82 912 118" fill="none" stroke="#2a3f63" stroke-width="2.5"/>
+
+          <!-- 4 State Machine Nodes -->
+          <g style="cursor:pointer" onclick="selectCanState(0)">
+            <rect id="sm0" x="45" y="80" width="225" height="125" rx="20" fill="rgba(52,211,153,0.16)" stroke="#34d399" stroke-width="3.5"/>
+            <text x="157" y="132" text-anchor="middle" fill="#34d399" font-size="21" font-weight="900" font-family="monospace">ERROR-ACTIVE</text>
+            <text x="157" y="160" text-anchor="middle" fill="#d1fae5" font-size="13" font-family="monospace">$S DLC = 0</text>
+            <text x="157" y="184" text-anchor="middle" fill="#7c91b2" font-size="11.5" font-family="monospace">TEC/REC &lt; 96</text>
+          </g>
+
+          <g style="cursor:pointer" onclick="selectCanState(1)">
+            <rect id="sm1" x="334" y="80" width="220" height="125" rx="20" fill="#111d31" stroke="#22314d" stroke-width="2"/>
+            <text x="444" y="132" text-anchor="middle" fill="#fbbf24" font-size="20" font-weight="900" font-family="monospace">ERROR-WARNING</text>
+            <text x="444" y="160" text-anchor="middle" fill="#fde68a" font-size="13" font-family="monospace">$S DLC = 1</text>
+            <text x="444" y="184" text-anchor="middle" fill="#7c91b2" font-size="11.5" font-family="monospace">Count ≥ 96</text>
+          </g>
+
+          <g style="cursor:pointer" onclick="selectCanState(2)">
+            <rect id="sm2" x="618" y="80" width="230" height="125" rx="20" fill="#111d31" stroke="#22314d" stroke-width="2"/>
+            <text x="733" y="132" text-anchor="middle" fill="#fb923c" font-size="20" font-weight="900" font-family="monospace">ERROR-PASSIVE</text>
+            <text x="733" y="160" text-anchor="middle" fill="#fed7aa" font-size="13" font-family="monospace">$S DLC = 2</text>
+            <text x="733" y="184" text-anchor="middle" fill="#7c91b2" font-size="11.5" font-family="monospace">Count ≥ 128</text>
+          </g>
+
+          <g style="cursor:pointer" onclick="selectCanState(3)">
+            <rect id="sm3" x="912" y="80" width="240" height="125" rx="20" fill="#111d31" stroke="#22314d" stroke-width="2"/>
+            <text x="1032" y="132" text-anchor="middle" fill="#f87171" font-size="23" font-weight="900" font-family="monospace">BUS-OFF</text>
+            <text x="1032" y="160" text-anchor="middle" fill="#fecaca" font-size="13" font-family="monospace">$S DLC = 3</text>
+            <text x="1032" y="184" text-anchor="middle" fill="#f87171" font-size="11.5" font-family="monospace">netif_carrier_off()</text>
+          </g>
+
+          <!-- Bottom Live Error Frame Broadcast Bus -->
+          <rect x="145" y="258" width="910" height="78" rx="16" fill="#09101d" stroke="#22314d" stroke-width="2" id="s7BusBar"/>
+          <text x="295" y="293" text-anchor="middle" fill="#38bdf8" font-size="15" font-weight="800" font-family="monospace">can_change_state(can0)</text>
+          <text id="s7WirePreview" x="295" y="317" text-anchor="middle" fill="#7c91b2" font-size="12.5" font-family="monospace">$S,00000000,0,0000000000000000,5A</text>
+
+          <path d="M465 297 L665 297" stroke="#38bdf8" stroke-width="3" stroke-dasharray="6 4"/>
+          <g id="s7Pulses"></g>
+
+          <rect id="s7CandumpBox" x="675" y="271" width="355" height="52" rx="11" fill="#111d31" stroke="#34d399" stroke-width="2"/>
+          <text id="s7CandumpTxt" x="852" y="303" text-anchor="middle" fill="#34d399" font-size="14.5" font-weight="800" font-family="monospace">candump -e: STATE = ERROR-ACTIVE</text>
+        </svg>
+      </div>
+
+      <div class="cmd-bar" onclick="copyCmd(this)">
+        <span class="cmd-txt">ip -details -statistics link show can0</span>
+        <span class="copy-tag">Click to Copy</span>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 8: FEATURE 4 ETHTOOL COUNTERS ==================== -->
+    <section class="slide" data-crumb="F4 · ethtool -S Counters"
+      data-notes="Rehearsal Cue (7:00-8:00): Kernel Feature 4 of 5. Click the packet injector buttons! Because cartap.ko sees every raw UART byte from attach onward, valid frames route to can0 while every single malformed line or UART break/frame flag is sorted into 11 atomic64 kernel counters exposed via standard ethtool -S can0.">
+      <div class="slide-header">
+        <div class="title-group">
+          <span class="kicker">08 · Feature 4 / 5</span>
+          <h2><code>ethtool -S can0</code> · Live Packet-Sorting Funnel</h2>
+        </div>
+        <div class="ctrl-row">
+          <button class="green-btn" onclick="spawnFunnelPkt('rx_frames_ok', 4)">+Valid $F</button>
+          <button class="red-btn" onclick="spawnFunnelPkt('err_checksum', 1)">Bad XOR</button>
+          <button class="amber-btn" onclick="spawnFunnelPkt('err_dlc_or_id', 1)">Bad ID/DLC</button>
+          <button onclick="spawnFunnelPkt('err_format', 1)">Bad Format</button>
+          <button onclick="spawnFunnelPkt('err_short_or_prefix', 1)">Short/Boot</button>
+          <button onclick="spawnFunnelPkt('err_too_long', 1)">Too Long</button>
+          <button onclick="spawnFunnelPkt('err_uart_flag', 1)">UART Flag</button>
+          <button class="primary" onclick="spawnChaosBurst()">Chaos Burst</button>
+        </div>
+      </div>
+
+      <div class="canvas-card">
+        <div class="s8-grid">
+          <canvas id="s8Canvas" class="sim-canvas" width="580" height="420"></canvas>
+          <div class="bars-list" id="s8Bars"></div>
+        </div>
+      </div>
+
+      <div class="cmd-bar" onclick="copyCmd(this)">
+        <span class="cmd-txt">ethtool -S can0</span>
+        <span class="copy-tag">Click to Copy</span>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 9: FEATURE 5 BLACKBOX RING ==================== -->
+    <section class="slide" data-crumb="F5 · /proc/cartap/blackbox"
+      data-notes="Rehearsal Cue (8:00-9:00): Kernel Feature 5 of 5. Click 'Yank USB + Crash Apps'! Even when user apps crash and the USB cable is pulled (destroying can0), our spinlock-protected 256-frame ring buffer in kernel RAM keeps the last 256 timestamped CAN messages alive in /proc/cartap/blackbox until rmmod. Toggle 0444 vs 0400 root-only car privacy mode!">
+      <div class="slide-header">
+        <div class="title-group">
+          <span class="kicker">09 · Feature 5 / 5</span>
+          <h2>Unplug-Proof <code>/proc/cartap/blackbox</code> in Kernel RAM</h2>
+        </div>
+        <div class="ctrl-row">
+          <button id="btnBbYank" class="red-btn" onclick="toggleBbYank()">⚡ Yank USB + Crash Apps</button>
+          <button id="btnBbMode" onclick="toggleBbMode()">🔓 Mode: 0444 (Desk)</button>
+        </div>
+      </div>
+
+      <div class="canvas-card">
+        <svg class="diagram" viewBox="0 0 1180 370" id="s9Svg">
+          <!-- Left: Ephemeral USB & User Apps -->
+          <g id="bbLeftCol">
+            <rect id="bbUsbCard" x="30" y="62" width="250" height="106" rx="18" fill="#111d31" stroke="#34d399" stroke-width="2.5"/>
+            <text x="155" y="108" text-anchor="middle" fill="#f1f5f9" font-size="19" font-weight="850">ESP32 USB + can0</text>
+            <text id="bbUsbState" x="155" y="138" text-anchor="middle" fill="#34d399" font-size="14" font-weight="800" font-family="monospace">STREAMING LIVE</text>
+
+            <rect id="bbAppCard" x="30" y="202" width="250" height="106" rx="18" fill="#111d31" stroke="#38bdf8" stroke-width="2.5"/>
+            <text x="155" y="248" text-anchor="middle" fill="#f1f5f9" font-size="19" font-weight="850">candump + Web UI</text>
+            <text id="bbAppState" x="155" y="278" text-anchor="middle" fill="#38bdf8" font-size="14" font-weight="800" font-family="monospace">RUNNING</text>
+          </g>
+
+          <!-- Severable Cable -->
+          <path id="bbFeedWire" d="M280 115 L365 185" stroke="#34d399" stroke-width="3.5" stroke-dasharray="7 5"/>
+          <text id="bbCutMark" x="322" y="158" text-anchor="middle" fill="#f87171" font-size="30" font-weight="900" opacity="0">✕</text>
+
+          <!-- Right: Persistent Kernel RAM Vault -->
+          <rect x="365" y="24" width="785" height="322" rx="24" fill="#09192e" stroke="#38bdf8" stroke-width="3"/>
+          <text x="757" y="56" text-anchor="middle" fill="#38bdf8" font-size="13.5" font-weight="800" font-family="monospace" letter-spacing="1.6">KERNEL RAM VAULT · spin_lock_irqsave · SURVIVES UNPLUG &amp; APP CRASH</text>
+
+          <!-- 32-Segment Glowing Ring Buffer Wheel -->
+          <g id="bbWheel" transform="translate(535, 196)"></g>
+          <circle cx="535" cy="196" r="56" fill="#060d1a" stroke="#1e3a5f" stroke-width="2"/>
+          <text id="bbSlotCount" x="535" y="194" text-anchor="middle" fill="#34d399" font-size="26" font-weight="900" font-family="monospace">256</text>
+          <text x="535" y="216" text-anchor="middle" fill="#7c91b2" font-size="11.5" font-family="monospace">RING SLOTS</text>
+
+          <!-- Live /proc/cartap/blackbox Terminal Window -->
+          <rect id="bbTermBox" x="705" y="84" width="412" height="230" rx="16" fill="#050911" stroke="#34d399" stroke-width="2"/>
+          <text id="bbTermHdr" x="911" y="114" text-anchor="middle" fill="#34d399" font-size="14" font-weight="850" font-family="monospace">🔓 /proc/cartap/blackbox (0444)</text>
+          <line x1="722" y1="128" x2="1100" y2="128" stroke="#1b2b46"/>
+          <text id="bbRow0" x="726" y="160" fill="#94a3b8" font-size="13.5" font-family="monospace">176582410.120411  0B4  8  00 00 00 00 00 20 8D 00</text>
+          <text id="bbRow1" x="726" y="194" fill="#94a3b8" font-size="13.5" font-family="monospace">176582410.140418  025  8  00 1E 00 00 00 00 00 00</text>
+          <text id="bbRow2" x="726" y="228" fill="#bae6fd" font-size="13.5" font-family="monospace">176582410.160425  230  7  00 00 00 00 00 00 00</text>
+          <text id="bbRow3" x="726" y="262" fill="#34d399" font-size="13.5" font-weight="800" font-family="monospace">176582410.180432  1C4  8  07 D0 12 00 00 00 00 00</text>
+          <text id="bbAliveTag" x="911" y="296" text-anchor="middle" fill="#38bdf8" font-size="12" font-weight="700" font-family="monospace">seq_file snapshot · readable anytime before rmmod</text>
+        </svg>
+      </div>
+
+      <div class="cmd-bar" onclick="copyCmd(this)">
+        <span class="cmd-txt">cat /proc/cartap/blackbox | tail -n 8</span>
+        <span class="copy-tag">Click to Copy</span>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 10: READ-ONLY CAN0 ==================== -->
+    <section class="slide" data-crumb="Read-Only Wall"
+      data-notes="Show the blocked write. Ubuntu can reject it before the driver sees it. Check that TX packets stay unchanged.">
+      <div class="slide-header">
+        <div class="title-group">
+          <span class="kicker">10 · Safety Isolation</span>
+          <h2>Read-only can0 · No program can transmit</h2>
+        </div>
+        <div class="ctrl-row">
+          <button class="red-btn" onclick="fireCansend()">💥 Fire cansend (Blocked!)</button>
+        </div>
+      </div>
+
+      <div class="canvas-card">
+        <div class="s10-grid">
+          <!-- Left: Animated Two-Lane Isolation Canvas -->
+          <canvas id="s10LaneCanvas" class="sim-canvas" width="700" height="400"></canvas>
+
+          <!-- Right: the three walls -->
+          <div class="s10-card">
+            <b>Three walls keep the car bus safe</b>
+            <ol>
+              <li><b>ESP32 car mode</b> uses TWAI listen-only: it cannot even send an ACK bit.</li>
+              <li><b>can0 is fixed to LISTEN-ONLY</b> (<code>can_set_static_ctrlmode</code>). Ubuntu refuses <code>cansend</code> with "Permission denied", even for root.</li>
+              <li><b>cartap_start_xmit</b> drops anything that still reaches the driver and adds 1 to <code>tx_dropped</code>.</li>
+            </ol>
+          </div>
+        </div>
+      </div>
+
+      <div class="cmd-bar" onclick="copyCmd(this)">
+        <span class="cmd-txt">ip -details -statistics link show can0</span>
+        <span class="copy-tag">Click to Copy</span>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Hidden Speaker Notes Drawer (Closed by Default) -->
+  <div class="notes-drawer" id="notesDrawer"></div>
+
+  <!-- Minimal Bottom Navigation -->
+  <footer class="bottombar">
+    <button id="prevBtn">← Prev</button>
+    <div class="dots" id="dotsWrap"></div>
+    <button id="nextBtn" class="primary">Next →</button>
+  </footer>
+</div>
+
+<script>
+(function() {
+  /* ==================== DECK NAVIGATION & TIMER ==================== */
+  const slides = Array.from(document.querySelectorAll('.slide'));
+  const dotsWrap = document.getElementById('dotsWrap');
+  const counter = document.getElementById('slideCounter');
+  const crumb = document.getElementById('slideCrumb');
+  const notesDrawer = document.getElementById('notesDrawer');
+  let activeSlide = 0;
+
+  slides.forEach((_, i) => {
+    const d = document.createElement('div');
+    d.className = 'dot' + (i === 0 ? ' active' : '');
+    d.title = 'Slide ' + (i + 1);
+    d.onclick = () => goSlide(i);
+    dotsWrap.appendChild(d);
+  });
+
+  function goSlide(n) {
+    activeSlide = (n + slides.length) % slides.length;
+    slides.forEach((s, i) => s.classList.toggle('active', i === activeSlide));
+    Array.from(dotsWrap.children).forEach((d, i) => d.classList.toggle('active', i === activeSlide));
+    counter.textContent = String(activeSlide + 1).padStart(2, '0') + ' / ' + String(slides.length).padStart(2, '0');
+    crumb.textContent = slides[activeSlide].dataset.crumb || '';
+    notesDrawer.innerHTML = '<strong>Speaker Notes:</strong> ' + (slides[activeSlide].dataset.notes || '');
+  }
+
+  document.getElementById('prevBtn').onclick = () => goSlide(activeSlide - 1);
+  document.getElementById('nextBtn').onclick = () => goSlide(activeSlide + 1);
+  document.getElementById('notesBtn').onclick = () => notesDrawer.classList.toggle('open');
+  document.getElementById('fsBtn').onclick = () => {
+    if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+    else document.exitFullscreen();
+  };
+
+  window.addEventListener('keydown', (e) => {
+    if (e.target.tagName === 'INPUT') return;
+    if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); goSlide(activeSlide + 1); }
+    else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); goSlide(activeSlide - 1); }
+    else if (e.key === 'n' || e.key === 'N') notesDrawer.classList.toggle('open');
+    else if (e.key === 'f' || e.key === 'F') document.getElementById('fsBtn').click();
+    else if (e.key >= '1' && e.key <= '9') goSlide(parseInt(e.key, 10) - 1);
+    else if (e.key === '0') goSlide(9);
+  });
+
+  /* Click-to-Copy Command Bar */
+  window.copyCmd = function(bar) {
+    const txt = bar.querySelector('.cmd-txt').textContent.replace(/\s+#.*$/, '').trim();
+    const tag = bar.querySelector('.copy-tag');
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).catch(() => {});
+    }
+    bar.classList.add('copied');
+    tag.textContent = '✓ Copied';
+    setTimeout(() => { bar.classList.remove('copied'); tag.textContent = 'Click to Copy'; }, 1200);
+  };
+
+  /* 10:00 Rehearsal Timer */
+  let secLeft = 600, timerId = null;
+  const timerBtn = document.getElementById('timerBtn');
+  function drawTimer() {
+    timerBtn.textContent = String(Math.floor(secLeft / 60)).padStart(2, '0') + ':' + String(secLeft % 60).padStart(2, '0');
+  }
+  timerBtn.onclick = () => {
+    if (timerId) { clearInterval(timerId); timerId = null; timerBtn.classList.remove('running'); }
+    else {
+      timerBtn.classList.add('running');
+      timerId = setInterval(() => { if (secLeft > 0) { secLeft--; drawTimer(); } }, 1000);
+    }
+  };
+  timerBtn.ondblclick = () => { secLeft = 600; drawTimer(); };
+  goSlide(0);
+
+  /* ==================== SLIDE 1: INTERACTIVE PIPELINE ==================== */
+  const s1Layer = document.getElementById('s1Packets');
+  const s1Pkts = [];
+  function spawnS1Packet(reverse, boost) {
+    const g = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    g.setAttribute('r', boost ? '7.5' : '5.5');
+    g.setAttribute('fill', reverse ? '#2dd4bf' : (Math.random() < 0.2 ? '#38bdf8' : '#34d399'));
+    g.setAttribute('filter', 'url(#neonGlow)');
+    s1Layer.appendChild(g);
+    s1Pkts.push({ el: g, t: 0, speed: boost ? 0.016 : 0.0085, rev: reverse, topBranch: Math.random() < 0.5 });
+  }
+  window.inspectNode = function(nodeEl, label) {
+    document.querySelectorAll('.arch-node').forEach(n => n.classList.remove('selected'));
+    nodeEl.classList.add('selected');
+    document.getElementById('s1Inspector').textContent = label;
+    const isBlackbox = label.includes('blackbox');
+    for (let i = 0; i < 3; i++) setTimeout(() => spawnS1Packet(isBlackbox, true), i * 110);
+  };
+  function stepSlide1() {
+    if (Math.random() < 0.06 && s1Pkts.length < 18) spawnS1Packet(false, false);
+    if (Math.random() < 0.025 && s1Pkts.length < 18) spawnS1Packet(true, false);
+    for (let i = s1Pkts.length - 1; i >= 0; i--) {
+      const p = s1Pkts[i];
+      p.t += p.speed;
+      if (p.t >= 1) { p.el.remove(); s1Pkts.splice(i, 1); continue; }
+      let x, y;
+      if (!p.rev) {
+        if (p.t < 0.8) {
+          x = 162 + (p.t / 0.8) * (918 - 162);
+          y = 145;
+        } else {
+          const u = (p.t - 0.8) / 0.2;
+          x = 918 + u * 60;
+          y = p.topBranch ? (145 - u * 37) : (145 + u * 61);
+        }
+      } else {
+        /* Black-box copy: from cartap.ko down into /proc/cartap/blackbox */
+        x = 706;
+        y = 194 + p.t * 94;
+      }
+      p.el.setAttribute('cx', x.toFixed(1));
+      p.el.setAttribute('cy', y.toFixed(1));
+    }
+  }
+
+  /* ==================== SLIDE 2: CANVAS BYTE SPLIT VS CLONE ==================== */
+  const s2Canvas = document.getElementById('s2Canvas');
+  const s2Ctx = s2Canvas.getContext('2d');
+  let s2Mode = 'can';
+  let s2Items = [];
+  let s2Tick = 0;
+  let app1Str = '1C4 [8] 07 D0 12 00 ✓';
+  let app2Str = '1C4 [8] 07 D0 12 00 ✓';
+  const rawChars = '$F,000001C4,8,07D0120000000000,54\\n'.split('');
+  let charCursor = 0;
+
+  window.setSlide2Mode = function(m) {
+    s2Mode = m;
+    s2Items = [];
+    document.getElementById('btnModeCan').classList.toggle('active', m === 'can');
+    document.getElementById('btnModeTty').classList.toggle('active', m === 'tty');
+    if (m === 'can') {
+      app1Str = '1C4 [8] 07 D0 12 00 ✓';
+      app2Str = '1C4 [8] 07 D0 12 00 ✓';
+    } else {
+      app1Str = '';
+      app2Str = '';
+    }
+  };
+
+  function roundRect(ctx, x, y, w, h, r, fill, stroke, lw) {
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, r);
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw || 2; ctx.stroke(); }
+  }
+
+  function stepSlide2() {
+    s2Tick++;
+    const ctx = s2Ctx;
+    ctx.clearRect(0, 0, 1280, 460);
+    const isCan = s2Mode === 'can';
+    const accent = isCan ? '#34d399' : '#f87171';
+
+    if (isCan) {
+      if (s2Tick % 34 === 0) {
+        s2Items.push({ x: 260, y: 230, phase: 'in', label: '$F,000001C4...' });
+      }
+    } else {
+      if (s2Tick % 7 === 0) {
+        const ch = rawChars[charCursor % rawChars.length];
+        const toTop = (charCursor % 2 === 0);
+        charCursor++;
+        s2Items.push({ x: 260, y: 230, ch: ch, toTop: toTop, phase: 'in' });
+      }
+    }
+
+    /* Guide Wires */
+    ctx.strokeStyle = '#223656';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(255, 230); ctx.lineTo(485, 230);
+    ctx.moveTo(745, 210); ctx.bezierCurveTo(830, 210, 830, 118, 910, 118);
+    ctx.moveTo(745, 250); ctx.bezierCurveTo(830, 250, 830, 342, 910, 342);
+    ctx.stroke();
+
+    /* Left Box: ESP32 Stream */
+    roundRect(ctx, 35, 165, 220, 130, 18, '#111d31', '#38bdf8', 2.5);
+    ctx.fillStyle = '#f1f5f9'; ctx.font = '800 20px system-ui'; ctx.textAlign = 'center';
+    ctx.fillText('ESP32 USB', 145, 218);
+    ctx.fillStyle = '#38bdf8'; ctx.font = '700 14px monospace';
+    ctx.fillText('34B @ 921600', 145, 248);
+
+    /* Center Hub */
+    roundRect(ctx, 485, 150, 260, 160, 22, isCan ? '#0c2d24' : '#2a1219', accent, 3);
+    ctx.fillStyle = accent; ctx.font = '900 25px monospace';
+    ctx.fillText(isCan ? 'cartap.ko → can0' : '/dev/ttyUSB0', 615, 216);
+    ctx.fillStyle = isCan ? '#a7f3d0' : '#fecaca'; ctx.font = '700 14.5px monospace';
+    ctx.fillText(isCan ? 'Clones sk_buff to All' : '1 Byte → Only 1 Reader!', 615, 252);
+
+    /* Right Readers */
+    roundRect(ctx, 910, 52, 335, 132, 18, '#111d31', accent, 2.5);
+    ctx.fillStyle = '#f1f5f9'; ctx.font = '800 19px system-ui';
+    ctx.fillText('App 1: candump', 1077, 94);
+    ctx.fillStyle = accent; ctx.font = '800 16px monospace';
+    ctx.fillText(app1Str || 'Waiting...', 1077, 138);
+
+    roundRect(ctx, 910, 276, 335, 132, 18, '#111d31', accent, 2.5);
+    ctx.fillStyle = '#f1f5f9'; ctx.font = '800 19px system-ui';
+    ctx.fillText('App 2: Web Dashboard', 1077, 318);
+    ctx.fillStyle = accent; ctx.font = '800 16px monospace';
+    ctx.fillText(app2Str || 'Waiting...', 1077, 362);
+
+    /* Animate Packets / Characters */
+    for (let i = s2Items.length - 1; i >= 0; i--) {
+      const it = s2Items[i];
+      if (isCan) {
+        if (it.phase === 'in') {
+          it.x += 5.5;
+          roundRect(ctx, it.x - 56, it.y - 16, 112, 32, 8, '#132a46', '#38bdf8', 2);
+          ctx.fillStyle = '#bae6fd'; ctx.font = '700 13px monospace';
+          ctx.fillText(it.label, it.x, it.y + 5);
+          if (it.x >= 505) {
+            s2Items.splice(i, 1);
+            s2Items.push({ u: 0, phase: 'clone', top: true });
+            s2Items.push({ u: 0, phase: 'clone', top: false });
+          }
+        } else {
+          it.u += 0.028;
+          const x = 745 + it.u * 170;
+          const y = it.top ? (210 - it.u * 92) : (250 + it.u * 92);
+          roundRect(ctx, x - 58, y - 16, 116, 32, 9, '#0c362a', '#34d399', 2);
+          ctx.fillStyle = '#a7f3d0'; ctx.font = '800 13px monospace';
+          ctx.fillText('sk_buff 1C4', x, y + 5);
+          if (it.u >= 1) s2Items.splice(i, 1);
+        }
+      } else {
+        if (it.phase === 'in') {
+          it.x += 6.5;
+          roundRect(ctx, it.x - 15, it.y - 16, 30, 32, 6, '#1a2740', '#38bdf8', 1.5);
+          ctx.fillStyle = '#f1f5f9'; ctx.font = '800 15px monospace';
+          ctx.fillText(it.ch, it.x, it.y + 5);
+          if (it.x >= 505) { it.phase = 'split'; it.u = 0; }
+        } else {
+          it.u += 0.036;
+          const x = 745 + it.u * 170;
+          const y = it.toTop ? (210 - it.u * 92) : (250 + it.u * 92);
+          roundRect(ctx, x - 15, y - 16, 30, 32, 6, '#3b1219', '#f87171', 1.8);
+          ctx.fillStyle = '#fecaca'; ctx.font = '800 15px monospace';
+          ctx.fillText(it.ch, x, y + 5);
+          if (it.u >= 1) {
+            if (it.toTop) app1Str = ((app1Str.replace(' ✗', '') + it.ch).slice(-16)) + ' ✗';
+            else app2Str = ((app2Str.replace(' ✗', '') + it.ch).slice(-16)) + ' ✗';
+            s2Items.splice(i, 1);
+          }
+        }
+      }
+    }
+  }
+
+  /* ==================== SLIDE 3: HARDWARE & VOLTAGE SLIDER ==================== */
+  let carLatched = false;
+  let bootSceneIdx = 0;
+  let curObdVolt = 0.0;
+  const sceneNames = [
+    'Scene 1/5: IDLE (780 RPM)',
+    'Scene 2/5: ACCEL (84 km/h)',
+    'Scene 3/5: HARD BRAKE (ABS)',
+    'Scene 4/5: LEFT TURN (-95°)',
+    'Scene 5/5: PARK + DOORS OPEN'
+  ];
+
+  function updateHwUi() {
+    const mv = Math.round(curObdVolt * 212 + 42);
+    if (mv >= 1200) carLatched = true;
+
+    document.getElementById('vReadout').textContent = curObdVolt.toFixed(1) + ' V';
+    document.getElementById('vReadout').style.color = carLatched ? '#34d399' : '#38bdf8';
+    document.getElementById('s3Pin16Txt').textContent = curObdVolt.toFixed(1) + ' V';
+    document.getElementById('s3Pin16Txt').setAttribute('fill', carLatched ? '#34d399' : '#38bdf8');
+    document.getElementById('s3MvTxt').textContent = mv + ' mV';
+    document.getElementById('s3MvTxt').setAttribute('fill', mv >= 1200 ? '#34d399' : '#38bdf8');
+
+    const fillW = Math.min(145, Math.max(4, Math.round((mv / 3100) * 145)));
+    const adcFill = document.getElementById('s3AdcFill');
+    adcFill.setAttribute('width', String(fillW));
+    adcFill.setAttribute('fill', mv >= 1200 ? '#34d399' : '#38bdf8');
+
+    const core = document.getElementById('s3TwaiCore');
+    const title = document.getElementById('s3TwaiTitle');
+    const sub = document.getElementById('s3TwaiSub');
+    const ack = document.getElementById('s3AckBadge');
+
+    if (carLatched) {
+      core.setAttribute('fill', '#0c2d24');
+      core.setAttribute('stroke', '#34d399');
+      title.textContent = 'LOCKED LISTEN-ONLY';
+      title.setAttribute('fill', '#34d399');
+      sub.textContent = 'Permanent Latch · Zero TX Forever';
+      ack.textContent = 'ACK & Error Frames Silenced in Silicon';
+      ack.setAttribute('fill', '#a7f3d0');
+      document.getElementById('led26').setAttribute('fill', '#34d399');
+
+      document.getElementById('s3TermRect').setAttribute('stroke', '#34d399');
+      document.getElementById('s3TermRect').setAttribute('fill', '#0c2d24');
+      document.getElementById('s3TermState').textContent = 'CAR: REMOVED ✓';
+      document.getElementById('s3TermState').setAttribute('fill', '#34d399');
+
+      document.getElementById('s3TapeRect').setAttribute('stroke', '#fbbf24');
+      document.getElementById('s3TapeRect').setAttribute('fill', '#2e2108');
+      document.getElementById('s3TapeSub').textContent = '5V ISOLATED ✓';
+      document.getElementById('s3TapeSub').setAttribute('fill', '#fbbf24');
+    } else {
+      core.setAttribute('fill', '#132540');
+      core.setAttribute('stroke', '#38bdf8');
+      title.textContent = 'DEMO SELF-TEST';
+      title.setAttribute('fill', '#38bdf8');
+      sub.textContent = sceneNames[bootSceneIdx];
+      ack.textContent = 'Internal Loopback · Safe on Lab Desk';
+      ack.setAttribute('fill', '#7c91b2');
+      document.getElementById('led26').setAttribute('fill', '#1e293b');
+
+      document.getElementById('s3TermRect').setAttribute('stroke', '#fbbf24');
+      document.getElementById('s3TermRect').setAttribute('fill', '#291d09');
+      document.getElementById('s3TermState').textContent = 'DESK: 120 Ω ON';
+      document.getElementById('s3TermState').setAttribute('fill', '#fbbf24');
+
+      document.getElementById('s3TapeRect').setAttribute('stroke', '#64748b');
+      document.getElementById('s3TapeRect').setAttribute('fill', '#141a26');
+      document.getElementById('s3TapeSub').textContent = 'USB Powers Desk';
+      document.getElementById('s3TapeSub').setAttribute('fill', '#94a3b8');
+    }
+  }
+
+  window.onVoltSlide = function(v) { curObdVolt = parseFloat(v); updateHwUi(); };
+  window.setVoltPreset = function(v) {
+    curObdVolt = v;
+    document.getElementById('vSlider').value = String(v);
+    if (v === 0) carLatched = false;
+    updateHwUi();
+  };
+  window.resetCarLatch = function() {
+    carLatched = false;
+    curObdVolt = 0;
+    document.getElementById('vSlider').value = '0';
+    updateHwUi();
+  };
+  window.pressBootScene = function() {
+    if (carLatched) return;
+    bootSceneIdx = (bootSceneIdx + 1) % sceneNames.length;
+    updateHwUi();
+  };
+  setInterval(() => {
+    if (activeSlide !== 2) return;
+    const led27 = document.getElementById('led27');
+    const on = led27.getAttribute('opacity') !== '0.25';
+    led27.setAttribute('opacity', on ? '0.25' : '1');
+  }, 160);
+  updateHwUi();
+
+  /* ==================== SLIDE 4: 34-CHAR INTERACTIVE BYTE STRIP ==================== */
+  const wirePresets = [
+    { body: 'F,000001C4,8,07D0120000000000', note: '11-bit Frame · ID 0x1C4 (1562.5 RPM)' },
+    { body: 'E,18DAF110,8,03410C1F40000000', note: '29-bit Ext Frame · OBD2 PID Reply' },
+    { body: 'S,00000003,2,0000000000000000', note: 'Status · State 2 (ERROR-PASSIVE), 3 Drops' },
+  ];
+  let wireChars = [];
+  let wireAutoXor = false;
+  let wireNote = '';
+  let lastMutatedIdx = -1;
+
+  function calcXorHex(arr) {
+    let x = 0;
+    for (let i = 1; i <= 29; i++) x ^= arr[i].charCodeAt(0);
+    return x.toString(16).toUpperCase().padStart(2, '0');
+  }
+  function isUpHex(c) { return (c >= '0' && c <= '9') || (c >= 'A' && c <= 'F'); }
+
+  function validateWire(arr) {
+    if (arr[0] !== '$') return { ok: false, code: 'CARTAP_ERR_SHORT_OR_PREFIX', bad: [0] };
+    if (arr[2] !== ',' || arr[11] !== ',' || arr[13] !== ',' || arr[30] !== ',')
+      return { ok: false, code: 'CARTAP_ERR_FORMAT (Comma)', bad: [2,11,13,30] };
+    const t = arr[1];
+    if (t !== 'F' && t !== 'E' && t !== 'S')
+      return { ok: false, code: 'CARTAP_ERR_FORMAT (Type)', bad: [1] };
+    for (let i = 3; i <= 10; i++) if (!isUpHex(arr[i])) return { ok: false, code: 'CARTAP_ERR_FORMAT (Hex)', bad: [i] };
+    if (!isUpHex(arr[12])) return { ok: false, code: 'CARTAP_ERR_FORMAT (DLC)', bad: [12] };
+    for (let i = 14; i <= 29; i++) if (!isUpHex(arr[i])) return { ok: false, code: 'CARTAP_ERR_FORMAT (Hex)', bad: [i] };
+    if (!isUpHex(arr[31]) || !isUpHex(arr[32])) return { ok: false, code: 'CARTAP_ERR_FORMAT (XOR Hex)', bad: [31,32] };
+
+    const actual = calcXorHex(arr);
+    const given = arr[31] + arr[32];
+    if (actual !== given) return { ok: false, code: 'CARTAP_ERR_CHECKSUM', bad: [31, 32] };
+
+    const id = parseInt(arr.slice(3, 11).join(''), 16);
+    const dlc = parseInt(arr[12], 16);
+    if (t === 'F' && (id > 0x7FF || dlc > 8)) return { ok: false, code: 'CARTAP_ERR_DLC_OR_ID (>0x7FF / DLC>8)', bad: id > 0x7FF ? [3,4,5,6,7] : [12] };
+    if (t === 'E' && (id > 0x1FFFFFFF || dlc > 8)) return { ok: false, code: 'CARTAP_ERR_DLC_OR_ID', bad: [3,12] };
+    if (t === 'S' && dlc > 3) return { ok: false, code: 'CARTAP_ERR_DLC_OR_ID (State>3)', bad: [12] };
+
+    const okMap = { F: 'CARTAP_OK_FRAME ✓', E: 'CARTAP_OK_FRAME (EFF) ✓', S: 'CARTAP_OK_STATUS ✓' };
+    return { ok: true, code: okMap[t], bad: [] };
+  }
+
+  function renderWireStrip() {
+    const row = document.getElementById('byteRow');
+    row.innerHTML = '';
+    const res = validateWire(wireChars);
+    const actualXor = calcXorHex(wireChars);
+    const givenXor = wireChars[31] + wireChars[32];
+
+    for (let i = 0; i < 34; i++) {
+      let cls = 'b-data';
+      if (i === 0) cls = 'b-start';
+      else if (i === 1) cls = 'b-type';
+      else if (i === 2 || i === 11 || i === 13 || i === 30) cls = 'b-sep';
+      else if (i >= 3 && i <= 10) cls = 'b-id';
+      else if (i === 12) cls = 'b-dlc';
+      else if (i >= 31 && i <= 32) cls = 'b-xor';
+      else if (i === 33) cls = 'b-nl';
+
+      const cell = document.createElement('div');
+      cell.className = 'bcell ' + cls +
+        (i === lastMutatedIdx ? ' mutated' : '') +
+        (res.bad.includes(i) ? ' bad-cell' : '');
+      cell.innerHTML = '<span>' + (i === 33 ? '\\n' : wireChars[i]) + '</span><span class="idx">' + i + '</span>';
+      cell.title = i === 33 ? 'Newline terminator (byte 33)' : 'Click to mutate byte [' + i + ']';
+      if (i < 33) cell.onclick = () => mutateWireCell(i);
+      row.appendChild(cell);
+    }
+
+    const vEl = document.getElementById('protoVerdict');
+    vEl.textContent = res.code;
+    vEl.style.color = res.ok ? '#34d399' : '#f87171';
+    document.getElementById('protoHud').style.borderColor = res.ok ? '#34d399' : '#f87171';
+    document.getElementById('protoDesc').textContent = wireNote;
+
+    const xEl = document.getElementById('protoXorCalc');
+    xEl.textContent = '0x' + actualXor + (actualXor === givenXor ? ' == ' : ' != ') + '0x' + givenXor;
+    xEl.style.color = actualXor === givenXor ? '#38bdf8' : '#f87171';
+
+    const fullStr = wireChars.slice(0, 33).join('') + '\\n';
+    document.getElementById('rawWireCmd').textContent = './module/test_proto   # ' + fullStr;
+  }
+
+  function mutateWireCell(i) {
+    lastMutatedIdx = i;
+    const hex = '0123456789ABCDEF';
+    if (i === 0) wireChars[0] = wireChars[0] === '$' ? '#' : '$';
+    else if (i === 1) {
+      const types = ['F', 'E', 'S', 'D', 'X'];
+      wireChars[1] = types[(types.indexOf(wireChars[1]) + 1) % types.length];
+    } else if (i === 2 || i === 11 || i === 13 || i === 30) {
+      wireChars[i] = wireChars[i] === ',' ? ';' : ',';
+    } else if (i === 12) {
+      const dlcs = ['8', '9', '0', '3', '7'];
+      wireChars[12] = dlcs[(dlcs.indexOf(wireChars[12]) + 1) % dlcs.length];
+    } else {
+      const pos = hex.indexOf(wireChars[i]);
+      wireChars[i] = hex[(pos + 1) % hex.length];
+    }
+    if (wireAutoXor && i >= 1 && i <= 29) {
+      const cs = calcXorHex(wireChars);
+      wireChars[31] = cs[0];
+      wireChars[32] = cs[1];
+    }
+    renderWireStrip();
+  }
+
+  window.toggleXorMode = function() {
+    wireAutoXor = !wireAutoXor;
+    const btn = document.getElementById('btnXorMode');
+    btn.textContent = wireAutoXor ? 'Click Mode: Auto-XOR ✓' : 'Click Mode: Corrupt Byte';
+    btn.className = wireAutoXor ? 'green-btn active' : 'amber-btn';
+    if (wireAutoXor) {
+      const cs = calcXorHex(wireChars);
+      wireChars[31] = cs[0];
+      wireChars[32] = cs[1];
+      renderWireStrip();
+    }
+  };
+
+  window.loadWirePreset = function(idx) {
+    wirePresets.forEach((_, k) => document.getElementById('wp' + k).classList.toggle('active', k === idx));
+    const p = wirePresets[idx];
+    const tmp = ('$' + p.body + ',00\n').split('');
+    const cs = calcXorHex(tmp);
+    tmp[31] = cs[0];
+    tmp[32] = cs[1];
+    wireChars = tmp;
+    wireNote = p.note;
+    lastMutatedIdx = -1;
+    renderWireStrip();
+  };
+  loadWirePreset(0);
+
+  /* ==================== SLIDE 5: PLUG / UNPLUG AUTO-START ==================== */
+  let s5Plugged = true;
+  let s5Timers = [];
+  const s5FastLayer = document.getElementById('s5FastDots');
+  const s5Dots = [];
+
+  window.runPlugSeq = function(plug) {
+    s5Plugged = plug;
+    s5Timers.forEach(t => clearTimeout(t));
+    s5Timers = [];
+    document.getElementById('btnPlugIn').classList.toggle('active', plug);
+    document.getElementById('btnPlugOut').classList.toggle('active', !plug);
+    document.getElementById('usbPlugGroup').style.transform = plug ? 'translate(0px, 0px)' : 'translate(-22px, 0px)';
+
+    const nodes = ['s5n1', 's5n2', 's5n3', 's5n4', 's5n5'];
+    const wires = ['s5w0', 's5w1', 's5w2', 's5w3', 's5w4'];
+
+    if (plug) {
+      nodes.forEach(id => {
+        const r = document.querySelector('#' + id + ' rect');
+        r.setAttribute('opacity', '0.3');
+        r.setAttribute('stroke', '#22314d');
+      });
+      wires.forEach(id => document.getElementById(id).setAttribute('stroke', '#22314d'));
+      document.getElementById('s5FastTrack').setAttribute('opacity', '0.15');
+      document.getElementById('s5FastLbl').setAttribute('opacity', '0.15');
+
+      nodes.forEach((id, i) => {
+        s5Timers.push(setTimeout(() => {
+          document.getElementById(wires[i]).setAttribute('stroke', '#34d399');
+          const r = document.querySelector('#' + id + ' rect');
+          r.setAttribute('opacity', '1');
+          r.setAttribute('stroke', id === 's5n4' ? '#38bdf8' : '#34d399');
+          if (i === 4) {
+            document.getElementById('s5CanRect').setAttribute('fill', '#0c2d24');
+            document.getElementById('s5CanTxt').textContent = 'can0 UP';
+            document.getElementById('s5CanTxt').setAttribute('fill', '#34d399');
+            document.getElementById('s5CanSub').textContent = '500k LISTENONLY';
+            document.getElementById('s5FastTrack').setAttribute('opacity', '1');
+            document.getElementById('s5FastLbl').setAttribute('opacity', '1');
+          }
+        }, (i + 1) * 140));
+      });
+    } else {
+      [4, 3, 2, 1, 0].forEach(( idx, step ) => {
+        s5Timers.push(setTimeout(() => {
+          document.getElementById(wires[idx]).setAttribute('stroke', '#f87171');
+          const r = document.querySelector('#' + nodes[idx] + ' rect');
+          r.setAttribute('opacity', '0.38');
+          r.setAttribute('stroke', '#f87171');
+          if (idx === 4) {
+            document.getElementById('s5CanRect').setAttribute('fill', '#2a1219');
+            document.getElementById('s5CanTxt').textContent = 'can0 GONE';
+            document.getElementById('s5CanTxt').setAttribute('fill', '#f87171');
+            document.getElementById('s5CanSub').textContent = 'unregister_candev()';
+            document.getElementById('s5FastTrack').setAttribute('opacity', '0.15');
+            document.getElementById('s5FastLbl').setAttribute('opacity', '0.15');
+          }
+        }, step * 90));
+      });
+    }
+  };
+
+  function stepSlide5() {
+    if (s5Plugged && Math.random() < 0.08 && s5Dots.length < 10) {
+      const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      c.setAttribute('r', '5.5');
+      c.setAttribute('fill', '#34d399');
+      s5FastLayer.appendChild(c);
+      s5Dots.push({ el: c, t: 0 });
+    }
+    for (let i = s5Dots.length - 1; i >= 0; i--) {
+      const d = s5Dots[i];
+      d.t += 0.018;
+      if (!s5Plugged || d.t >= 1) { d.el.remove(); s5Dots.splice(i, 1); continue; }
+      const u = d.t;
+      const x = 140 + u * (1128 - 140);
+      const y = u < 0.8 ? (212 + Math.sin(u / 0.8 * Math.PI) * 75) : 190;
+      d.el.setAttribute('cx', x.toFixed(1));
+      d.el.setAttribute('cy', y.toFixed(1));
+    }
+  }
+
+  /* ==================== SLIDE 6: 60FPS 1S SILENCE WATCHDOG ==================== */
+  let enPointerHeld = false;
+  let enLatched = false;
+  let wdRemainMs = 1000;
+  let wdTripped = false;
+  let wdLastTs = performance.now();
+  let wdPulseClock = 0;
+  const wdInLayer = document.getElementById('wdPulses');
+  const wdErrLayer = document.getElementById('wdErrPulses');
+  const wdInDots = [];
+  const wdErrDots = [];
+  let shockR = 0;
+
+  function syncWdButtons() {
+    const held = enPointerHeld || enLatched;
+    document.getElementById('btnHoldEn').classList.toggle('active', held);
+    document.getElementById('btnLatchEn').classList.toggle('active', enLatched);
+    document.getElementById('btnLatchEn').textContent = enLatched ? 'Latch EN: ON' : 'Latch EN: OFF';
+    document.getElementById('wdSrcBox').setAttribute('stroke', held ? '#f87171' : '#34d399');
+    document.getElementById('wdSrcStatus').textContent = held ? 'SILENCE (EN Held)' : '50 Hz Valid Lines';
+    document.getElementById('wdSrcStatus').setAttribute('fill', held ? '#f87171' : '#34d399');
+  }
+
+  window.startHoldEn = function(e) { if (e) e.preventDefault(); enPointerHeld = true; syncWdButtons(); };
+  window.stopHoldEn = function() {
+    if (!enPointerHeld) return;
+    enPointerHeld = false;
+    syncWdButtons();
+  };
+  window.toggleLatchEn = function() { enLatched = !enLatched; syncWdButtons(); };
+
+  function stepSlide6(now) {
+    const dt = Math.min(60, now - wdLastTs);
+    wdLastTs = now;
+    const held = enPointerHeld || enLatched;
+
+    if (!held) {
+      wdPulseClock += dt;
+      if (wdPulseClock >= 190) {
+        wdPulseClock = 0;
+        const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        c.setAttribute('cy', '180');
+        c.setAttribute('r', '7');
+        c.setAttribute('fill', '#34d399');
+        wdInLayer.appendChild(c);
+        wdInDots.push({ el: c, x: 270 });
+      }
+    }
+
+    for (let i = wdInDots.length - 1; i >= 0; i--) {
+      const p = wdInDots[i];
+      p.x += dt * 0.65;
+      p.el.setAttribute('cx', p.x.toFixed(1));
+      if (p.x >= 435) {
+        p.el.remove();
+        wdInDots.splice(i, 1);
+        wdRemainMs = 1000;
+        if (wdTripped) {
+          wdTripped = false;
+          document.getElementById('wdErrBox').setAttribute('stroke', '#34d399');
+          document.getElementById('wdErrTxt').textContent = 'netif_carrier_on() → Recovered ✓';
+          document.getElementById('wdErrTxt').setAttribute('fill', '#34d399');
+        }
+      }
+    }
+
+    if (held || wdInDots.length === 0) {
+      if (held) wdRemainMs = Math.max(0, wdRemainMs - dt);
+    }
+
+    if (wdRemainMs === 0 && !wdTripped) {
+      wdTripped = true;
+      shockR = 122;
+      const eDot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      eDot.setAttribute('cy', '180');
+      eDot.setAttribute('r', '9');
+      eDot.setAttribute('fill', '#f87171');
+      wdErrLayer.appendChild(eDot);
+      wdErrDots.push({ el: eDot, x: 703 });
+      document.getElementById('wdErrBox').setAttribute('stroke', '#f87171');
+      document.getElementById('wdErrTxt').textContent = 'CAN_ERR_CRTL_UNSPEC sk_buff!';
+      document.getElementById('wdErrTxt').setAttribute('fill', '#f87171');
+    }
+
+    if (shockR > 0) {
+      shockR += dt * 0.18;
+      const sh = document.getElementById('wdShock');
+      sh.setAttribute('r', shockR.toFixed(1));
+      sh.setAttribute('opacity', Math.max(0, 1 - (shockR - 122) / 90).toFixed(2));
+      if (shockR > 215) shockR = 0;
+    }
+
+    for (let i = wdErrDots.length - 1; i >= 0; i--) {
+      const ed = wdErrDots[i];
+      ed.x += dt * 0.55;
+      ed.el.setAttribute('cx', ed.x.toFixed(1));
+      if (ed.x >= 850) { ed.el.remove(); wdErrDots.splice(i, 1); }
+    }
+
+    const circ = 766.5;
+    const offset = circ * (1 - wdRemainMs / 1000);
+    const ring = document.getElementById('wdRing');
+    const col = wdTripped ? '#f87171' : (wdRemainMs < 400 ? '#fbbf24' : '#34d399');
+    ring.setAttribute('stroke-dashoffset', offset.toFixed(1));
+    ring.setAttribute('stroke', col);
+
+    document.getElementById('wdMsReadout').textContent = Math.ceil(wdRemainMs) + 'ms';
+    document.getElementById('wdMsReadout').setAttribute('fill', wdTripped ? '#f87171' : '#f1f5f9');
+    document.getElementById('wdSubLbl').textContent = wdTripped ? 'WATCHDOG EXPIRED' : 'wd_timer ARMED';
+    document.getElementById('wdSubLbl').setAttribute('fill', col);
+
+    document.getElementById('wdCanBox').setAttribute('stroke', wdTripped ? '#f87171' : '#34d399');
+    document.getElementById('wdCanBox').setAttribute('fill', wdTripped ? '#2b1219' : '#0c2d24');
+    document.getElementById('wdCanTitle').textContent = wdTripped ? 'NO-CARRIER' : 'CARRIER ON';
+    document.getElementById('wdCanTitle').setAttribute('fill', wdTripped ? '#f87171' : '#34d399');
+    document.getElementById('wdCanFlags').textContent = wdTripped ? '<NO-CARRIER,UP>' : '<UP,LOWER_UP>';
+    document.getElementById('wdRightWire').setAttribute('stroke', col);
+  }
+
+  /* ==================== SLIDE 7: CAN ERROR STATE MACHINE ==================== */
+  const smStates = ['ERROR-ACTIVE', 'ERROR-WARNING', 'ERROR-PASSIVE', 'BUS-OFF'];
+  const smCols = ['#34d399', '#fbbf24', '#fb923c', '#f87171'];
+  const smFills = ['rgba(52,211,153,0.16)', 'rgba(251,191,36,0.16)', 'rgba(251,146,60,0.16)', 'rgba(248,113,113,0.18)'];
+  let smCur = 0, smDrops = 0;
+  const s7PulseLayer = document.getElementById('s7Pulses');
+  const s7AnimDots = [];
+
+  function emitS7Pulse(col) {
+    const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    c.setAttribute('cy', '297');
+    c.setAttribute('r', '8');
+    c.setAttribute('fill', col);
+    s7PulseLayer.appendChild(c);
+    s7AnimDots.push({ el: c, x: 465 });
+  }
+
+  function updateS7Wire() {
+    const dropHex = smDrops.toString(16).toUpperCase().padStart(8, '0');
+    const body = 'S,' + dropHex + ',' + smCur + ',0000000000000000';
+    let x = 0;
+    for (let i = 0; i < body.length; i++) x ^= body.charCodeAt(i);
+    const cs = x.toString(16).toUpperCase().padStart(2, '0');
+    document.getElementById('s7WirePreview').textContent = '$' + body + ',' + cs;
+  }
+
+  window.selectCanState = function(s) {
+    smCur = s;
+    [0,1,2,3].forEach(i => {
+      const r = document.getElementById('sm' + i);
+      r.setAttribute('stroke', i === s ? smCols[i] : '#22314d');
+      r.setAttribute('stroke-width', i === s ? '3.5' : '2');
+      r.setAttribute('fill', i === s ? smFills[i] : '#111d31');
+    });
+    updateS7Wire();
+    emitS7Pulse(smCols[s]);
+    document.getElementById('s7CandumpBox').setAttribute('stroke', smCols[s]);
+    document.getElementById('s7CandumpTxt').textContent =
+      s === 3 ? 'candump -e: BUS-OFF + NO-CARRIER!' : ('candump -e: STATE → ' + smStates[s]);
+    document.getElementById('s7CandumpTxt').setAttribute('fill', smCols[s]);
+  };
+
+  window.fireRxOverflow = function() {
+    smDrops += 3;
+    document.getElementById('s7DropPill').textContent = 'esp32_drops: ' + smDrops;
+    updateS7Wire();
+    emitS7Pulse('#fbbf24');
+    document.getElementById('s7CandumpBox').setAttribute('stroke', '#fbbf24');
+    document.getElementById('s7CandumpTxt').textContent = 'CAN_ERR_CRTL_RX_OVERFLOW (+3 drops)';
+    document.getElementById('s7CandumpTxt').setAttribute('fill', '#fbbf24');
+  };
+
+  function stepSlide7() {
+    for (let i = s7AnimDots.length - 1; i >= 0; i--) {
+      const d = s7AnimDots[i];
+      d.x += 9;
+      d.el.setAttribute('cx', String(d.x));
+      if (d.x >= 675) { d.el.remove(); s7AnimDots.splice(i, 1); }
+    }
+  }
+
+  /* ==================== SLIDE 8: ETHTOOL PACKET-SORTING FUNNEL ==================== */
+  const s8CounterMeta = [
+    ['rx_frames_ok', '#34d399', 18],
+    ['rx_status_ok', '#38bdf8', 4],
+    ['display_updates_sent', '#2dd4bf', 2],
+    ['watchdog_trips', '#a78bfa', 1],
+    ['esp32_dropped_frames', '#94a3b8', 0],
+    ['err_checksum', '#f87171', 0],
+    ['err_dlc_or_id', '#fb923c', 0],
+    ['err_format', '#fbbf24', 0],
+    ['err_short_or_prefix', '#f472b6', 0],
+    ['err_too_long', '#ef4444', 0],
+    ['err_uart_flag', '#e879f9', 0]
+  ];
+  const s8Vals = {};
+  s8CounterMeta.forEach(([k, _, v]) => s8Vals[k] = v);
+  const s8Canvas = document.getElementById('s8Canvas');
+  const s8Ctx = s8Canvas.getContext('2d');
+  const s8Particles = [];
+
+  function buildS8Bars() {
+    const wrap = document.getElementById('s8Bars');
+    wrap.innerHTML = '';
+    s8CounterMeta.forEach(([k, col]) => {
+      const row = document.createElement('div');
+      row.className = 'bar-row';
+      row.id = 'brow_' + k;
+      row.innerHTML =
+        '<span style="color:#dbeafe">' + k + '</span>' +
+        '<div class="bar-track"><div class="bar-fill" id="bfill_' + k + '" style="background:' + col + '"></div></div>' +
+        '<span class="bar-num" id="bnum_' + k + '" style="color:' + col + '">0</span>';
+      wrap.appendChild(row);
+    });
+    refreshS8Bars();
+  }
+
+  function refreshS8Bars(flashKey) {
+    const maxV = Math.max(20, ...Object.values(s8Vals));
+    s8CounterMeta.forEach(([k]) => {
+      const v = s8Vals[k];
+      const pct = Math.min(100, Math.round((v / maxV) * 100));
+      document.getElementById('bfill_' + k).style.width = pct + '%';
+      document.getElementById('bnum_' + k).textContent = String(v);
+      if (k === flashKey) {
+        const r = document.getElementById('brow_' + k);
+        r.classList.add('flash');
+        setTimeout(() => r.classList.remove('flash'), 260);
+      }
+    });
+  }
+
+  window.spawnFunnelPkt = function(key, count) {
+    const metaIndex = s8CounterMeta.findIndex(m => m[0] === key);
+    const col = s8CounterMeta[metaIndex][1];
+    const isOk = (key === 'rx_frames_ok' || key === 'rx_status_ok');
+    for (let i = 0; i < count; i++) {
+      setTimeout(() => {
+        s8Particles.push({
+          key: key,
+          col: col,
+          ok: isOk,
+          targetY: 22 + metaIndex * 36,
+          t: 0
+        });
+      }, i * 85);
+    }
+  };
+
+  window.spawnChaosBurst = function() {
+    const keys = ['rx_frames_ok', 'err_checksum', 'err_dlc_or_id', 'err_format', 'err_short_or_prefix', 'err_too_long', 'err_uart_flag'];
+    keys.forEach((k, idx) => setTimeout(() => spawnFunnelPkt(k, 1), idx * 75));
+  };
+
+  function stepSlide8() {
+    const ctx = s8Ctx;
+    ctx.clearRect(0, 0, 580, 420);
+
+    if (Math.random() < 0.025 && s8Particles.length < 14) {
+      spawnFunnelPkt('rx_frames_ok', 1);
+    }
+
+    /* Input Pipe */
+    roundRect(ctx, 18, 175, 130, 70, 14, '#111d31', '#38bdf8', 2);
+    ctx.fillStyle = '#f1f5f9'; ctx.font = '800 15px system-ui'; ctx.textAlign = 'center';
+    ctx.fillText('UART RX', 83, 206);
+    ctx.fillStyle = '#38bdf8'; ctx.font = '700 12px monospace';
+    ctx.fillText('raw bytes', 83, 226);
+
+    /* Parser Funnel Polygon */
+    ctx.beginPath();
+    ctx.moveTo(195, 130); ctx.lineTo(340, 162); ctx.lineTo(340, 258); ctx.lineTo(195, 290); ctx.closePath();
+    ctx.fillStyle = '#122540'; ctx.fill();
+    ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.5; ctx.stroke();
+    ctx.fillStyle = '#e0f2fe'; ctx.font = '900 16px monospace';
+    ctx.fillText('cartap.ko', 268, 205);
+    ctx.fillStyle = '#38bdf8'; ctx.font = '700 12px monospace';
+    ctx.fillText('Parser Funnel', 268, 226);
+
+    /* Top Valid Output: can0 */
+    roundRect(ctx, 410, 28, 145, 76, 16, '#0c2d24', '#34d399', 2.8);
+    ctx.fillStyle = '#34d399'; ctx.font = '900 22px monospace';
+    ctx.fillText('can0', 482, 64);
+    ctx.fillStyle = '#a7f3d0'; ctx.font = '700 11.5px monospace';
+    ctx.fillText('Valid sk_buff', 482, 86);
+
+    /* Guide paths */
+    ctx.strokeStyle = 'rgba(52,211,153,0.35)'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(340, 185); ctx.bezierCurveTo(380, 185, 375, 66, 410, 66); ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(248,113,113,0.28)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(340, 235); ctx.lineTo(568, 295); ctx.stroke();
+
+    for (let i = s8Particles.length - 1; i >= 0; i--) {
+      const p = s8Particles[i];
+      p.t += 0.026;
+      let x, y;
+      if (p.t < 0.45) {
+        const u = p.t / 0.45;
+        x = 148 + u * (268 - 148);
+        y = 210;
+      } else {
+        const u = (p.t - 0.45) / 0.55;
+        if (p.ok) {
+          x = 268 + u * (482 - 268);
+          y = 210 - Math.pow(u, 0.85) * (210 - 66);
+        } else {
+          x = 268 + u * (572 - 268);
+          y = 210 + u * (p.targetY - 210);
+        }
+      }
+      ctx.beginPath();
+      ctx.arc(x, y, 8, 0, Math.PI * 2);
+      ctx.fillStyle = p.col;
+      ctx.shadowColor = p.col;
+      ctx.shadowBlur = 12;
+      ctx.fill();
+      ctx.shadowBlur = 0;
+
+      if (p.t >= 1) {
+        s8Vals[p.key]++;
+        refreshS8Bars(p.key);
+        s8Particles.splice(i, 1);
+      }
+    }
+  }
+  buildS8Bars();
+
+  /* ==================== SLIDE 9: BLACKBOX RING WHEEL ==================== */
+  const bbWheel = document.getElementById('bbWheel');
+  const BB_SEGMENTS = 24;
+  let bbHead = 0, bbYanked = false, bbMode = '0444', bbClock = 180432;
+  const sampleFrames = [
+    '1C4  8  07 D0 12 00 00 00 00 00',
+    '0B4  8  00 00 00 00 00 21 14 00',
+    '025  8  00 24 00 00 00 00 00 00',
+    '230  7  00 00 00 00 18 00 00',
+    '3BC  8  00 20 00 00 00 00 00 00'
+  ];
+  const bbLines = [
+    '176582410.120411  0B4  8  00 00 00 00 00 20 8D 00',
+    '176582410.140418  025  8  00 1E 00 00 00 00 00 00',
+    '176582410.160425  230  7  00 00 00 00 00 00 00',
+    '176582410.180432  1C4  8  07 D0 12 00 00 00 00 00'
+  ];
+
+  for (let i = 0; i < BB_SEGMENTS; i++) {
+    const ang = (i / BB_SEGMENTS) * Math.PI * 2 - Math.PI / 2;
+    const cx = Math.cos(ang) * 92;
+    const cy = Math.sin(ang) * 92;
+    const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    c.setAttribute('cx', cx.toFixed(1));
+    c.setAttribute('cy', cy.toFixed(1));
+    c.setAttribute('r', '10');
+    c.setAttribute('id', 'bbSeg' + i);
+    bbWheel.appendChild(c);
+  }
+
+  function renderBbWheel() {
+    for (let i = 0; i < BB_SEGMENTS; i++) {
+      const seg = document.getElementById('bbSeg' + i);
+      const dist = (bbHead - i + BB_SEGMENTS) % BB_SEGMENTS;
+      if (dist === 0) {
+        seg.setAttribute('fill', '#38bdf8');
+        seg.setAttribute('stroke', '#ffffff');
+        seg.setAttribute('stroke-width', '2.5');
+      } else if (dist < 6) {
+        seg.setAttribute('fill', 'rgba(52, 211, 153, 0.7)');
+        seg.setAttribute('stroke', '#34d399');
+        seg.setAttribute('stroke-width', '1.5');
+      } else {
+        seg.setAttribute('fill', 'rgba(52, 211, 153, 0.24)');
+        seg.setAttribute('stroke', '#1f6f58');
+        seg.setAttribute('stroke-width', '1.5');
+      }
+    }
+  }
+  renderBbWheel();
+
+  setInterval(() => {
+    if (activeSlide !== 8 || bbYanked) return;
+    bbHead = (bbHead + 1) % BB_SEGMENTS;
+    bbClock += 20015;
+    bbLines.shift();
+    const f = sampleFrames[bbHead % sampleFrames.length];
+    bbLines.push('176582410.' + String(bbClock).slice(-6) + '  ' + f);
+    for (let i = 0; i < 4; i++) document.getElementById('bbRow' + i).textContent = bbLines[i];
+    renderBbWheel();
+  }, 380);
+
+  window.toggleBbYank = function() {
+    bbYanked = !bbYanked;
+    document.getElementById('bbLeftCol').setAttribute('opacity', bbYanked ? '0.35' : '1');
+    document.getElementById('bbUsbCard').setAttribute('stroke', bbYanked ? '#f87171' : '#34d399');
+    document.getElementById('bbAppCard').setAttribute('stroke', bbYanked ? '#f87171' : '#38bdf8');
+    document.getElementById('bbUsbState').textContent = bbYanked ? 'YANKED · can0 DESTROYED' : 'STREAMING LIVE';
+    document.getElementById('bbUsbState').setAttribute('fill', bbYanked ? '#f87171' : '#34d399');
+    document.getElementById('bbAppState').textContent = bbYanked ? 'KILLED (SIGKILL)' : 'RUNNING';
+    document.getElementById('bbAppState').setAttribute('fill', bbYanked ? '#f87171' : '#38bdf8');
+    document.getElementById('bbFeedWire').setAttribute('stroke', bbYanked ? '#f87171' : '#34d399');
+    document.getElementById('bbCutMark').setAttribute('opacity', bbYanked ? '1' : '0');
+    document.getElementById('bbAliveTag').textContent = bbYanked
+      ? '✓ USB GONE & APPS DEAD — ALL 256 FRAMES STILL INTACT IN KERNEL RAM!'
+      : 'seq_file snapshot · readable anytime before rmmod';
+    document.getElementById('bbAliveTag').setAttribute('fill', bbYanked ? '#34d399' : '#38bdf8');
+    const btn = document.getElementById('btnBbYank');
+    btn.textContent = bbYanked ? '🔌 Reconnect USB + Apps' : '⚡ Yank USB + Crash Apps';
+    btn.className = bbYanked ? 'green-btn active' : 'red-btn';
+  };
+
+  window.toggleBbMode = function() {
+    bbMode = bbMode === '0444' ? '0400' : '0444';
+    const rootOnly = bbMode === '0400';
+    document.getElementById('btnBbMode').textContent = rootOnly ? '🔒 Mode: 0400 (Car Root-Only)' : '🔓 Mode: 0444 (Desk)';
+    document.getElementById('bbTermHdr').textContent = (rootOnly ? '🔒 ' : '🔓 ') + '/proc/cartap/blackbox (' + bbMode + ')';
+    document.getElementById('bbTermHdr').setAttribute('fill', rootOnly ? '#fbbf24' : '#34d399');
+    document.getElementById('bbTermBox').setAttribute('stroke', rootOnly ? '#fbbf24' : '#34d399');
+  };
+
+  /* ==================== SLIDE 10: TX WALL ==================== */
+  const s10Canvas = document.getElementById('s10LaneCanvas');
+  const s10Ctx = s10Canvas.getContext('2d');
+
+  let txDropped = 0;
+  let txTorpedoes = [];
+  let txSparks = [];
+  let wallFlash = 0;
+
+  window.fireCansend = function() {
+    txTorpedoes.push({ x: 190, y: 105, vx: 8.5, bounced: false });
+  };
+
+  function stepSlide10() {
+    const ctx = s10Ctx;
+    ctx.clearRect(0, 0, 700, 400);
+
+    /* TOP LANE: Blocked cansend */
+    roundRect(ctx, 18, 56, 172, 98, 16, '#111d31', '#f87171', 2.2);
+    ctx.fillStyle = '#f1f5f9'; ctx.font = '800 17px system-ui'; ctx.textAlign = 'center';
+    ctx.fillText('cansend can0', 104, 98);
+    ctx.fillStyle = '#f87171'; ctx.font = '700 13px monospace';
+    ctx.fillText('123#DEADBEEF', 104, 126);
+
+    ctx.strokeStyle = '#3b1c26'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(190, 105); ctx.lineTo(362, 105); ctx.stroke();
+
+    /* Armored LISTENONLY Wall */
+    if (wallFlash > 0) wallFlash--;
+    roundRect(ctx, 362, 38, 28, 134, 8, wallFlash > 0 ? '#fbbf24' : '#dc2626', '#fecaca', 2);
+
+    /* Protected Car Bus on Right of Wall */
+    roundRect(ctx, 435, 56, 245, 98, 16, '#0b1e1a', '#34d399', 2);
+    ctx.fillStyle = '#f87171'; ctx.font = '900 18px monospace';
+    ctx.fillText('LISTENONLY WALL', 557, 92);
+    ctx.fillStyle = '#fecaca'; ctx.font = '800 14px monospace';
+    ctx.fillText('Blocked attempts: ' + txDropped, 557, 118);
+    ctx.fillStyle = '#34d399'; ctx.font = '700 12.5px monospace';
+    ctx.fillText('0 Bytes Reach Car Bus ✓', 557, 140);
+
+    /* Animate cansend Torpedoes slamming & bouncing off Wall */
+    for (let i = txTorpedoes.length - 1; i >= 0; i--) {
+      const t = txTorpedoes[i];
+      t.x += t.vx;
+      if (!t.bounced && t.x >= 332) {
+        t.bounced = true;
+        t.vx = -4.8;
+        t.vy = (Math.random() - 0.5) * 4.5;
+        txDropped++;
+        wallFlash = 10;
+        for (let s = 0; s < 12; s++) {
+          txSparks.push({
+            x: 360, y: 105,
+            vx: -2 - Math.random() * 5,
+            vy: (Math.random() - 0.5) * 8,
+            life: 1
+          });
+        }
+      }
+      if (t.bounced) t.y += (t.vy || -2);
+      roundRect(ctx, t.x - 32, t.y - 14, 64, 28, 7, '#45121b', '#f87171', 2);
+      ctx.fillStyle = '#fecaca'; ctx.font = '800 12px monospace';
+      ctx.fillText('TX SKB', t.x, t.y + 4);
+      if (t.bounced && t.x < 215) txTorpedoes.splice(i, 1);
+    }
+
+    for (let i = txSparks.length - 1; i >= 0; i--) {
+      const sp = txSparks[i];
+      sp.x += sp.vx; sp.y += sp.vy; sp.life -= 0.05;
+      if (sp.life <= 0) { txSparks.splice(i, 1); continue; }
+      ctx.globalAlpha = sp.life;
+      ctx.fillStyle = '#fbbf24';
+      ctx.beginPath(); ctx.arc(sp.x, sp.y, 3.5, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+
+    /* Divider */
+    ctx.strokeStyle = '#1b2b46'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(20, 202); ctx.lineTo(680, 202); ctx.stroke();
+
+    /* BOTTOM: what the student sees */
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#f1f5f9'; ctx.font = '800 16px system-ui';
+    ctx.fillText('cansend can0 123#DEADBEEF  →  write: Permission denied', 350, 262);
+    ctx.fillStyle = '#7c91b2'; ctx.font = '700 13px monospace';
+    ctx.fillText('ip -details -statistics link show can0', 350, 300);
+    ctx.fillStyle = '#34d399'; ctx.font = '700 13px monospace';
+    ctx.fillText('TX packets stay the same · LISTEN-ONLY shown', 350, 326);
+  }
+
+  /* ==================== MASTER 60FPS LOOP (ACTIVE SLIDE ONLY) ==================== */
+  function masterLoop(now) {
+    if (activeSlide === 0) stepSlide1();
+    else if (activeSlide === 1) stepSlide2();
+    else if (activeSlide === 4) stepSlide5();
+    else if (activeSlide === 5) stepSlide6(now);
+    else if (activeSlide === 6) stepSlide7();
+    else if (activeSlide === 7) stepSlide8();
+    else if (activeSlide === 9) stepSlide10();
+    requestAnimationFrame(masterLoop);
+  }
+  requestAnimationFrame(masterLoop);
+})();
+</script>
+</body>
+</html>

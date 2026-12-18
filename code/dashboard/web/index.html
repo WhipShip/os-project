@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CarTap — Toyota Corolla CAN Cluster &amp; DBC Telemetry</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">CT</div>
+        <div>
+          <h1>CarTap <span class="brand-sub">Toyota Corolla CAN Cluster</span></h1>
+          <div class="meta-row">
+            <span id="badge-mode" class="pill pill-mode">CONNECTING</span>
+            <span id="badge-iface" class="pill pill-iface">iface: --</span>
+            <span id="badge-canstate" class="pill pill-state">CAN: --</span>
+            <span id="badge-frames" class="pill pill-dim">Frames: 0</span>
+            <span id="badge-err" class="pill pill-dim" title="Ignored SocketCAN CAN_ERR_FLAG frames">CAN Err Ignored: 0</span>
+          </div>
+        </div>
+      </div>
+      <div class="link-status">
+        <span id="link-dot" class="dot dot-off"></span>
+        <span id="link-label">Disconnected</span>
+      </div>
+    </header>
+
+    <main class="dashboard-grid">
+      <!-- Row 1: Primary Instrument Cluster -->
+      <section class="card cluster-card">
+        <div class="card-header">
+          <h2>Primary Instrument Cluster</h2>
+          <span id="scene-badge" class="pill pill-scene">SCENE: --</span>
+        </div>
+
+        <div class="cluster-body">
+          <!-- Speedometer Gauge -->
+          <div class="gauge-wrap">
+            <svg class="gauge-svg" viewBox="0 0 220 200" aria-label="Speedometer">
+              <defs>
+                <linearGradient id="spdGrad" x1="0%" y1="100%" x2="100%" y2="0%">
+                  <stop offset="0%" stop-color="#0ea5e9" />
+                  <stop offset="70%" stop-color="#22d3ee" />
+                  <stop offset="100%" stop-color="#f59e0b" />
+                </linearGradient>
+              </defs>
+              <path class="gauge-track" d="M 38 158 A 82 82 0 1 1 182 158" />
+              <path id="spd-arc" class="gauge-arc" stroke="url(#spdGrad)" d="M 38 158 A 82 82 0 1 1 182 158" />
+              <g id="spd-ticks"></g>
+              <g id="spd-needle" transform="rotate(-130 110 110)">
+                <line x1="110" y1="110" x2="110" y2="38" class="needle-line" />
+                <circle cx="110" cy="110" r="7" class="needle-hub" />
+              </g>
+              <text id="spd-val" x="110" y="148" class="gauge-val">0</text>
+              <text x="110" y="168" class="gauge-unit">km/h</text>
+            </svg>
+            <div class="wheel-grid">
+              <span>FL <b id="ws-fl">0.0</b></span>
+              <span>FR <b id="ws-fr">0.0</b></span>
+              <span>RL <b id="ws-rl">0.0</b></span>
+              <span>RR <b id="ws-rr">0.0</b></span>
+            </div>
+          </div>
+
+          <!-- Center Gear, Steering, Brake, Climate Column -->
+          <div class="center-stack">
+            <div class="gear-strip" id="gear-strip">
+              <span data-gear="P" class="gear-cell active">P</span>
+              <span data-gear="R" class="gear-cell">R</span>
+              <span data-gear="N" class="gear-cell">N</span>
+              <span data-gear="D" class="gear-cell">D</span>
+              <span data-gear="S" class="gear-cell">S</span>
+            </div>
+            <div class="sub-tags">
+              <span id="tag-eng" class="lamp">ENGINE OFF</span>
+              <span id="tag-sport" class="lamp">SPORT</span>
+              <span id="tag-climate" class="lamp lamp-cool">A/C 22 C</span>
+            </div>
+
+            <!-- Rotating Steering Wheel -->
+            <div class="steer-panel">
+              <svg id="steer-wheel-svg" class="steer-svg" viewBox="0 0 100 100" aria-label="Steering Wheel">
+                <circle cx="50" cy="50" r="40" class="sw-rim" />
+                <circle cx="50" cy="50" r="11" class="sw-hub" />
+                <line x1="50" y1="10" x2="50" y2="20" class="sw-top-mark" />
+                <line x1="12" y1="48" x2="39" y2="50" class="sw-spoke" />
+                <line x1="88" y1="48" x2="61" y2="50" class="sw-spoke" />
+                <line x1="50" y1="61" x2="50" y2="88" class="sw-spoke" />
+              </svg>
+              <div class="steer-metrics">
+                <div class="metric-label">STEERING</div>
+                <div class="metric-big"><span id="steer-deg">0.0</span>&deg;</div>
+                <div class="metric-sub"><span id="steer-rate">0</span> &deg;/s</div>
+              </div>
+            </div>
+
+            <!-- Brake Bar + Pedal Lamp -->
+            <div class="brake-panel">
+              <div class="brake-head">
+                <span class="metric-label">BRAKE FORCE</span>
+                <span id="brake-lamp" class="lamp lamp-brake">PEDAL OFF</span>
+              </div>
+              <div class="bar-track">
+                <div id="brake-bar" class="bar-fill"></div>
+              </div>
+              <div class="brake-foot">
+                <span id="brake-pct">0%</span>
+                <span id="brake-newton">0 N</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tachometer Gauge -->
+          <div class="gauge-wrap">
+            <svg class="gauge-svg" viewBox="0 0 220 200" aria-label="Tachometer">
+              <defs>
+                <linearGradient id="rpmGrad" x1="0%" y1="100%" x2="100%" y2="0%">
+                  <stop offset="0%" stop-color="#10b981" />
+                  <stop offset="75%" stop-color="#f59e0b" />
+                  <stop offset="100%" stop-color="#ef4444" />
+                </linearGradient>
+              </defs>
+              <path class="gauge-track" d="M 38 158 A 82 82 0 1 1 182 158" />
+              <path id="rpm-arc" class="gauge-arc" stroke="url(#rpmGrad)" d="M 38 158 A 82 82 0 1 1 182 158" />
+              <g id="rpm-ticks"></g>
+              <g id="rpm-needle" transform="rotate(-130 110 110)">
+                <line x1="110" y1="110" x2="110" y2="38" class="needle-line needle-rpm" />
+                <circle cx="110" cy="110" r="7" class="needle-hub" />
+              </g>
+              <text id="rpm-val" x="110" y="148" class="gauge-val">0</text>
+              <text x="110" y="168" class="gauge-unit">RPM (x1000)</text>
+            </svg>
+            <div class="wheel-grid">
+              <span>FAULT FR <b id="wf-fr">OK</b></span>
+              <span>FL <b id="wf-fl">OK</b></span>
+              <span>RR <b id="wf-rr">OK</b></span>
+              <span>RL <b id="wf-rl">OK</b></span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Row 1 Right: Body, Doors &amp; Signals -->
+      <section class="side-column">
+        <div class="card body-card">
+          <div class="card-header">
+            <h2>Body, Doors &amp; Signals</h2>
+            <span id="lock-badge" class="pill pill-lock">LOCKED</span>
+          </div>
+
+          <div class="body-visual">
+            <div class="blinker-row">
+              <span id="ind-left" class="blinker-arrow">&larr; LEFT</span>
+              <span id="ind-hazard" class="lamp">HAZARD</span>
+              <span id="ind-right" class="blinker-arrow">RIGHT &rarr;</span>
+            </div>
+
+            <svg class="car-svg" viewBox="0 0 180 230" aria-label="Top-down vehicle doors">
+              <!-- Headlights / Blinkers -->
+              <rect id="svg-blinker-fl" x="48" y="16" width="16" height="8" rx="3" class="car-lamp" />
+              <rect id="svg-blinker-fr" x="116" y="16" width="16" height="8" rx="3" class="car-lamp" />
+              <rect id="svg-blinker-rl" x="48" y="206" width="16" height="8" rx="3" class="car-lamp" />
+              <rect id="svg-blinker-rr" x="116" y="206" width="16" height="8" rx="3" class="car-lamp" />
+
+              <!-- Chassis -->
+              <rect x="44" y="18" width="92" height="194" rx="26" class="car-chassis" />
+              <!-- Windshield & Rear Glass -->
+              <path d="M 55 56 Q 90 44 125 56 L 120 84 Q 90 78 60 84 Z" class="car-glass" />
+              <path d="M 60 156 Q 90 162 120 156 L 124 182 Q 90 190 56 182 Z" class="car-glass" />
+              <rect x="58" y="88" width="64" height="62" rx="8" class="car-roof" />
+
+              <!-- 4 Doors (hinged outward when open) -->
+              <g id="svg-door-fl" class="car-door" transform-origin="44 76">
+                <rect x="36" y="76" width="9" height="40" rx="3" />
+                <text x="19" y="100" class="door-lbl">FL</text>
+              </g>
+              <g id="svg-door-fr" class="car-door" transform-origin="136 76">
+                <rect x="135" y="76" width="9" height="40" rx="3" />
+                <text x="150" y="100" class="door-lbl">FR</text>
+              </g>
+              <g id="svg-door-rl" class="car-door" transform-origin="44 124">
+                <rect x="36" y="124" width="9" height="40" rx="3" />
+                <text x="19" y="148" class="door-lbl">RL</text>
+              </g>
+              <g id="svg-door-rr" class="car-door" transform-origin="136 124">
+                <rect x="135" y="124" width="9" height="40" rx="3" />
+                <text x="150" y="148" class="door-lbl">RR</text>
+              </g>
+            </svg>
+
+            <div class="telltale-row">
+              <span id="lamp-park" class="lamp">(P) BRAKE</span>
+              <span id="lamp-belt" class="lamp">SEATBELT OK</span>
+              <span id="lamp-dim" class="lamp">DIM OFF</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Row 2: 7-Card Car-Systems Activity Matrix -->
+      <section class="card systems-card">
+        <div class="card-header">
+          <h2>Car-Systems Activity Matrix</h2>
+          <span class="muted">7-Domain DBC Classification (live Hz &amp; arrival glow)</span>
+        </div>
+        <div id="systems-grid" class="systems-grid"></div>
+      </section>
+
+      <!-- Row 3: Interactive Sim Controls (active in --sim mode) -->
+      <section id="sim-card" class="card sim-card">
+        <div class="card-header">
+          <h2>Interactive Simulator Controls</h2>
+          <span id="sim-hint" class="muted">Keys: W/S throttle/brake, A/D steer, 1-5 gears, Q/E/H blinkers</span>
+        </div>
+        <div id="sim-readonly-banner" class="readonly-banner hidden">
+          Live SocketCAN read-only mode (<code>CAN_CTRLMODE_LISTENONLY</code>). Start server with <code>--sim</code> for interactive driving controls.
+        </div>
+        <div id="sim-controls" class="sim-controls">
+          <div class="sim-group">
+            <span class="group-title">Demo Scenes</span>
+            <div class="btn-row">
+              <button class="btn" data-scene="idle">1: Idle</button>
+              <button class="btn" data-scene="accelerate">2: Accelerate</button>
+              <button class="btn" data-scene="brake">3: Brake</button>
+              <button class="btn" data-scene="turn">4: Turn</button>
+              <button class="btn" data-scene="doors">5: Doors</button>
+            </div>
+          </div>
+
+          <div class="sim-group">
+            <span class="group-title">Pedals &amp; Steering</span>
+            <div class="slider-row">
+              <label>Throttle <input id="ctrl-throttle" type="range" min="0" max="100" value="0" /></label>
+              <label>Brake <input id="ctrl-brake" type="range" min="0" max="100" value="0" /></label>
+              <label>Steer <input id="ctrl-steer" type="range" min="-100" max="100" value="0" /></label>
+              <button id="btn-steer-zero" class="btn btn-sm">Center</button>
+            </div>
+          </div>
+
+          <div class="sim-group">
+            <span class="group-title">Gear &amp; Body</span>
+            <div class="btn-row">
+              <button class="btn btn-sm" data-gear-cmd="P">P</button>
+              <button class="btn btn-sm" data-gear-cmd="R">R</button>
+              <button class="btn btn-sm" data-gear-cmd="N">N</button>
+              <button class="btn btn-sm" data-gear-cmd="D">D</button>
+              <button class="btn btn-sm" data-gear-cmd="S">S</button>
+              <span class="sep"></span>
+              <button class="btn btn-sm" data-turn-cmd="left">&larr; L</button>
+              <button class="btn btn-sm" data-turn-cmd="none">Off</button>
+              <button class="btn btn-sm" data-turn-cmd="right">R &rarr;</button>
+              <button id="btn-hazard" class="btn btn-sm">Hazard</button>
+              <span class="sep"></span>
+              <button class="btn btn-sm" data-door-toggle="fl">FL</button>
+              <button class="btn btn-sm" data-door-toggle="fr">FR</button>
+              <button class="btn btn-sm" data-door-toggle="rl">RL</button>
+              <button class="btn btn-sm" data-door-toggle="rr">RR</button>
+              <button id="btn-lock" class="btn btn-sm">Lock</button>
+              <button id="btn-park" class="btn btn-sm">Park Brk</button>
+              <button id="btn-belt" class="btn btn-sm">Belt</button>
+              <button id="btn-ac-down" class="btn btn-sm">A/C -</button>
+              <button id="btn-ac-up" class="btn btn-sm">A/C +</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Row 4: Live CAN Sniffer Table -->
+      <section class="card sniffer-card">
+        <div class="card-header">
+          <h2>Live CAN Frame Sniffer (Sorted by ID)</h2>
+          <span class="muted">Changing bytes highlight in amber/cyan heat</span>
+        </div>
+        <div class="table-wrap">
+          <table class="sniffer-table">
+            <thead>
+              <tr>
+                <th>Hex ID</th>
+                <th>Dec ID</th>
+                <th>DBC Message</th>
+                <th>System</th>
+                <th>DLC</th>
+                <th>Hz</th>
+                <th>Bytes (D0..D7)</th>
+                <th>Decoded Signals</th>
+              </tr>
+            </thead>
+            <tbody id="sniffer-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
